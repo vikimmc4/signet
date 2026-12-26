@@ -555,6 +555,9 @@ textarea.inp{resize:vertical;min-height:64px;line-height:1.5}
   .fld .hdl{width:18px;height:18px;right:-9px;bottom:-9px;border-radius:5px}
   .fld .del{width:24px;height:24px;font-size:15px;right:-12px;top:-12px}
   .btn{padding:9px 13px}
+  /* iOS zooms the whole page when a field under 16px takes focus, and does not
+     zoom back out afterwards. */
+  .inp,.linkrow .inp,.doctitle,input:not([type=checkbox]),select,textarea{font-size:16px!important}
 }
 @media(max-width:900px){
   .app{height:100dvh}
@@ -729,7 +732,7 @@ const TOUCH = window.matchMedia('(pointer:coarse)').matches;
    Supabase holds each envelope so a signer only ever needs a link. These two
    values are public by design: every table has row-level security on with no
    policies, so this key cannot read or write anything directly. All access
-   goes through the sg_* functions, each keyed by a 128-bit envelope id. */
+   goes through the sg_* functions, each keyed by a 128-bit secret link. */
 const SB_URL = 'https://zdsdamxezyxjtoqapnva.supabase.co';
 const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6In' +
                'pkc2RhbXhlenl4anRvcWFwbnZhIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODg1Mjc2NzgsImV4c' +
@@ -753,12 +756,15 @@ async function rpc(fn, args){
   }
   const text = await res.text();
   if (!res.ok){
-    let msg = 'Server error ' + res.status;
-    try { msg = JSON.parse(text).message || msg; } catch(_){}
-    throw new Error(msg);
+    let msg = 'Server error ' + res.status, code = null;
+    try { const j = JSON.parse(text); msg = j.message || msg; code = j.code || null; } catch(_){}
+    const err = new Error(msg); err.code = code;
+    throw err;
   }
   return text ? JSON.parse(text) : null;
 }
+/* The page can be newer than the database until the matching patch is run. */
+const notPatched = e => !!e && e.code === 'PGRST202';
 
 async function sha256Hex(bytes){
   const buf = await crypto.subtle.digest('SHA-256', bytes);
@@ -993,6 +999,7 @@ async function auditPages(doc, W, H, draft){
     let h = 27 + 13;                                   // name/email + status line
     if (s.signedAt){
       h += 12 * 4;                                     // timestamp, ip, device, fields
+      if (s.sentEmail != null) h += 12;                // who it was addressed to
       if (s.consent){
         meas.font = F(9);
         h += lineCount(meas, '“' + s.consent + '”', R - (M + 90)) * 11 + 2;
@@ -1082,7 +1089,7 @@ async function auditPages(doc, W, H, draft){
       const LABEL = {created: 'Document created', opened: 'Opened for signing', signed: 'Signature applied'};
       g.fillStyle = '#3d4753'; g.font = F(9.5);
       g.fillText(fmtStamp(e.at), M, y);
-      g.fillText(LABEL[e.kind] || e.kind, M + 152, y);
+      g.fillText(LABEL[e.kind] || e.kind, M + 164, y);
       g.fillStyle = '#98a1ad';
       g.fillText(e.ip || '—', M + 292, y);
       g.fillText(readableAgent(e.ua), M + 372, y);
@@ -1110,6 +1117,9 @@ async function auditPages(doc, W, H, draft){
     if (s.signedAt){
       g.fillStyle = '#0f9d58'; g.font = F(10, '600');
       g.fillText('Signed', M + 15, y); y += 13;
+      // The signer corrected their details; say who the sender addressed.
+      if (s.sentEmail != null)
+        det('Sent to', (s.sentName || 'no name') + '   ·   ' + (s.sentEmail || 'no email'));
       det('Timestamp', fmtStamp(s.signedAt) + '   ·   ' + new Date(s.signedAt).toISOString());
       det('IP address', s.ip || 'not recorded');
       det('Device', readableAgent(s.agent));
@@ -1626,7 +1636,7 @@ const store = {
 return {TYPES, COLORS, MAX_SIGNERS, PDFJS_WORKER, TEXT_FONT, uid, esc, clamp, fmtDate, fmtStamp, isEmail,
         bytesToB64, b64ToBytes, download, safeName, toast, loadImg, canvasPng,
         openPdf, pageGeometry, renderPageTo, fieldPng, auditPages, anchorFor, hasValue, libWarning,
-        TOUCH, shareOrDownload, canShareFile, rpc, sha256Hex, fmtHash, readableAgent, listNames,
+        TOUCH, shareOrDownload, canShareFile, rpc, notPatched, sha256Hex, fmtHash, readableAgent, listNames,
         buildSignedPdf, makePad, typedSignature, cleanUpload, store,
         modal, openPrompt, openSignature, openBigPad};
 })();
@@ -1641,6 +1651,7 @@ return {TYPES, COLORS, MAX_SIGNERS, PDFJS_WORKER, TEXT_FONT, uid, esc, clamp, fm
 (function(){
 const S = window.SG;
 const DOC = window.__PACKET__;
+const REF = DOC.ref || DOC.envelope;      // this signer's own link
 const root = document.getElementById('root');
 
 let pdfBytes = S.b64ToBytes(DOC.pdf);
@@ -1955,17 +1966,19 @@ function confirmFinish(){
   cc.onchange = () => { go.disabled = !cc.checked; };
   m.querySelector('#cx').onclick = () => m.remove();
   go.onclick = async () => {
-    me.name = m.querySelector('#cn').value.trim() || me.name;
-    me.email = m.querySelector('#ce').value.trim() || me.email;
-    me.signedAt = new Date().toISOString();
-    me.agent = navigator.userAgent;
+    const name = m.querySelector('#cn').value.trim(), email = m.querySelector('#ce').value.trim();
+    if (!name){ S.toast('Please enter your full name'); return; }
+    if (email && !S.isEmail(email)){ S.toast('That email address does not look right'); return; }
     go.disabled = true; go.textContent = 'Signing…';
     try {
-      await finish();
+      await finish(name, email);
       m.remove();
     } catch(e){
-      go.disabled = false; go.textContent = 'Sign document';
-      S.toast('Could not build the PDF: ' + e.message, 5000);
+      go.disabled = false;
+      go.textContent = recorded ? 'Get my copy' : 'Sign document';
+      S.toast(recorded
+        ? 'Your signature is saved, but your copy could not be made: ' + e.message
+        : 'Not signed yet: ' + e.message, 6000);
     }
   };
 }
@@ -1974,39 +1987,44 @@ const CONSENT_TEXT =
   'I agree to sign this document electronically, and I accept that my ' +
   'electronic signature is as legally binding as a handwritten one.';
 
-async function finish(){
+let recorded = null;    // the server's answer, once the signature is stored
+
+async function record(name, email){
+  const values = {};
+  for (const f of mine()) if (S.hasValue(f)) values[f.id] = f.value;
+  const args = {
+    p_id: REF, p_signer_id: me.id, p_values: values,
+    p_consent: CONSENT_TEXT, p_user_agent: navigator.userAgent
+  };
+  try { return await S.rpc('sg_sign', Object.assign({p_name: name, p_email: email}, args)); }
+  catch(e){
+    // Before patch-04 the function took no name or email. Nothing ran, so
+    // asking again without them cannot sign twice.
+    if (S.notPatched(e)) return await S.rpc('sg_sign', args);
+    throw e;
+  }
+}
+
+async function finish(name, email){
   // Record the signature server-side FIRST. The timestamp and IP that end up
   // on the certificate then come from the database, not from this device's
   // clock — which is the only version of either worth putting on a record.
-  const values = {};
-  for (const f of mine()) if (S.hasValue(f)) values[f.id] = f.value;
-
-  const res = await S.rpc('sg_sign', {
-    p_id: DOC.envelope, p_signer_id: me.id, p_values: values,
-    p_consent: CONSENT_TEXT, p_user_agent: navigator.userAgent
-  });
+  // It happens once; if making the PDF then fails, only that part is retried.
+  if (!recorded) recorded = await record(name, email);
+  const res = recorded;
   // Adopt the server's merged copy: it carries authoritative signedAt/ip for
   // every signer, including any who signed before us.
   DOC.signers = res.doc.signers;
   DOC.fields  = res.doc.fields;
   me = DOC.signers.find(s => s.id === me.id) || me;
-  try { DOC.events = await S.rpc('sg_events', {p_id: DOC.envelope}); } catch(_){ DOC.events = []; }
+  try { DOC.events = await S.rpc('sg_events', {p_id: REF}); } catch(_){ DOC.events = []; }
 
   const bytes = await S.buildSignedPdf(pdfBytes, DOC);
   const fname = S.safeName(DOC.title) + ' — signed.pdf';
   const pdfBlob = new Blob([bytes], {type: 'application/pdf'});
 
-  // Hand the finished document back so the sender gets it without an email —
-  // but only when this signature completed it. With several people signing at
-  // once, an earlier signer finishing late would otherwise overwrite the
-  // complete document with their own partial copy.
-  if (res.status === 'signed'){
-    try {
-      await S.rpc('sg_store_signed', {
-        p_id: DOC.envelope, p_pdf_b64: S.bytesToB64(bytes), p_sha256: await S.sha256Hex(bytes)
-      });
-    } catch(e){ /* the signer still has their copy; do not block them on this */ }
-  }
+  // This copy is for the signer only. The sender's is built from the locked
+  // record on the server, so nothing a signer's device sends can replace it.
 
   // On a phone, hand it straight to the share sheet (Mail, WhatsApp…); a
   // download would land in Files and be a chore to attach.
@@ -2022,8 +2040,6 @@ async function finish(){
     '<div class="done">' +
       '<div class="tick">✓</div>' +
       '<h1>Signed</h1>' +
-      // Only the signature that completes the document sends it back, so do not
-      // tell the others their part has already reached the sender.
       '<p>' + (waiting.length
         ? 'Your signature is recorded. ' + S.esc(DOC.sender.name || 'The sender') +
           ' gets the finished document once everyone has signed — there is nothing ' +
@@ -2173,10 +2189,11 @@ function renderStart(){
 /* ======================================================================
    YOUR DOCUMENTS — the home-screen shelf.
 
-   The envelope ids live on this device; the server is asked only about the
-   ones you already hold, so nothing here can enumerate anybody else's
-   documents. Every document can be read on screen, saved to this computer
-   or emailed at any stage — half signed, finished, or put away.
+   The list is kept on this device, and topped up from the server with
+   everything you sent from any other one. That needs your passphrase, so
+   nobody else can list your documents. Every document can be read on screen,
+   saved to this computer or emailed at any stage — half signed, finished, or
+   put away.
    ====================================================================== */
 
 const DFILTERS = [['live', 'In progress'], ['done', 'Completed'], ['arch', 'Archived']];
@@ -2187,6 +2204,9 @@ const DCACHE   = {};      // envelope id -> a built document, see fetchDoc
 
 const sentList  = () => S.store.get('sent', []);
 const sentEntry = id => sentList().find(x => x.id === id) || null;
+/* What opens a document: its read-only link, or for one sent before those
+   existed and not yet synced, the envelope id. */
+const refOf = x => x.ref || x.id;
 function patchSent(id, patch){
   const l = sentList();
   const i = l.findIndex(x => x.id === id);
@@ -2214,10 +2234,50 @@ function bucketOf(entry, r){
   return (r && r.status === 'signed') ? 'done' : 'live';
 }
 
+/* Pull in everything this sender has sent, whichever device it went from.
+   Returns the status rows, so they need not be asked for twice. */
+async function syncMine(key){
+  let r;
+  try { r = await S.rpc('sg_mine', {p_key: key}); }
+  catch(e){ throw S.notPatched(e) ? new Error(PATCH_MSG) : e; }
+  keyCheck(r);
+
+  const list = sentList(), gone = S.store.get('forgotten', []);
+  for (const row of r.rows){
+    const have = list.find(x => x.id === row.id);
+    if (have){ have.ref = row.view; continue; }
+    if (gone.indexOf(row.id) >= 0) continue;
+    list.push({id: row.id, ref: row.view, title: row.title, at: row.createdAt,
+               to: (row.signers || []).filter(s => !s.isMe).map(s => s.name || s.email).join(', ')});
+  }
+  list.sort((a, b) => new Date(b.at) - new Date(a.at));
+  S.store.set('sent', list);
+  return r.rows;
+}
+
+/* The way in on a device that has not been given the passphrase yet. */
+function paintSync(host, note){
+  if (!host) return;
+  host.innerHTML = (note ? '<div class="note warn" style="margin:12px 0 8px">' + S.esc(note) + '</div>' : '') +
+    '<button class="btn ghost" id="syncdocs">Show documents sent from my other devices…</button>';
+  host.querySelector('#syncdocs').onclick = async e => {
+    const key = await senderKey();
+    if (key === null) return;
+    e.target.disabled = true; e.target.textContent = 'Checking…';
+    try { await syncMine(key); S.toast('Your documents are up to date'); renderSent(); }
+    catch(err){ paintSync(host, err.message); }
+  };
+}
+
 async function renderSent(){
   const wrap = document.getElementById('sentwrap');
-  const mine = sentList();
-  if (!wrap || !mine.length) return;
+  if (!wrap) return;
+  const key = S.store.get('senderkey', null);
+  if (!sentList().length && !key){
+    wrap.innerHTML = '<div style="margin-top:4px"></div>';
+    paintSync(wrap.firstChild);
+    return;
+  }
 
   wrap.innerHTML =
     '<div class="docs">' +
@@ -2229,6 +2289,7 @@ async function renderSent(){
         '</div>' +
       '</div>' +
       '<div class="dlist" id="dlist"><div class="note">Checking status…</div></div>' +
+      '<div id="dsync"></div>' +
     '</div>';
 
   wrap.querySelector('#dfilters').onclick = e => {
@@ -2239,12 +2300,22 @@ async function renderSent(){
     paintDocs();
   };
 
-  let rows = null;
-  try { rows = await S.rpc('sg_status', {p_ids: mine.map(x => x.id)}); }
+  let rows = null, synced = [], problem = null;
+  if (key){
+    try { synced = await syncMine(key); }
+    catch(e){ problem = e.message; }
+  }
+  const known = new Set(synced.map(r => r.id));
+  const rest  = sentList().filter(x => !known.has(x.id));
+  try { rows = synced.concat(rest.length ? await S.rpc('sg_status', {p_ids: rest.map(refOf)}) : []); }
   catch(e){ console.warn('[signet] sg_status failed:', e); }
 
+  const list = document.getElementById('dlist');
+  if (!list) return;                       // a document was opened meanwhile
+  if (!key || problem) paintSync(document.getElementById('dsync'), problem);
+
   if (!rows){
-    document.getElementById('dlist').innerHTML =
+    list.innerHTML =
       '<div class="note warn">Could not reach the server, so these documents cannot be ' +
       'checked or opened right now. They are safe — try again when you are back online.</div>';
     return;
@@ -2323,7 +2394,8 @@ function docCard(entry, r){
         (canOpen
           ? '<button class="btn sm" data-act="view">👁  View</button>' +
             '<button class="btn sm" data-act="save">⬇  Download</button>' +
-            '<button class="btn sm" data-act="mail">✉  Email</button>'
+            '<button class="btn sm" data-act="mail">✉  Email</button>' +
+            (complete ? '' : '<button class="btn sm" data-act="links">🔗  Signing links</button>')
           : '<span class="note">This document is no longer on the server.</span>') +
         '<span class="spacer"></span>' +
         (entry.archived
@@ -2355,6 +2427,8 @@ function wireCard(id){
                    'It only disappears from this browser. The document itself stays on the ' +
                    'server, and anyone holding a link can still use it.')) return;
       S.store.set('sent', sentList().filter(x => x.id !== id));
+      // Remembered, or the next sync would bring it straight back.
+      S.store.set('forgotten', S.store.get('forgotten', []).concat(id));
       paintDocs();
       return;
     }
@@ -2362,31 +2436,44 @@ function wireCard(id){
     const was = b.textContent;
     b.textContent = 'Working…'; b.disabled = true;
     try {
+      if (act === 'links'){
+        const key = await senderKey();
+        if (key !== null){
+          const r = await S.rpc('sg_links', {p_key: key, p_id: id});
+          keyCheck(r);
+          const left = ((DROW[id] || {}).signers || []).filter(s => r.links[s.id]);
+          if (left.length) showSentModal(r.links, left, {title: r.title, message: r.message, from: r.sender});
+          else { S.toast('Everyone has signed'); renderSent(); }
+        }
+        b.textContent = was; b.disabled = false;
+        return;
+      }
       const info = await fetchDoc(id);
       if (act === 'view') openViewer(info);
       if (act === 'save'){ S.download(info.filename, new Blob([info.bytes], {type: 'application/pdf'})); S.toast('Saved to your downloads'); }
       if (act === 'mail') emailDoc(info);
-    } catch(err){ S.toast(err.message, 5500); }
+    } catch(err){ S.toast(S.notPatched(err) ? PATCH_MSG : err.message, 5500); }
     b.textContent = was; b.disabled = false;
   });
 }
 
 /* ---------------- getting the bytes ----------------
 
-   A finished document is served exactly as stored, so what you look at is
-   the same file, byte for byte, that the signers' copies were hashed from.
-   One still in progress has no stored PDF — nobody has produced the final
-   artefact yet — so it is rebuilt here from the original plus whatever has
-   been signed so far, and stamped so it cannot pass for the finished thing.
+   The PDF is built here from the server's own record: the original, plus each
+   value as it was signed. No signer's device supplies the finished file, so
+   none can substitute one. While signatures are outstanding it is stamped, so
+   it cannot pass for the finished thing. Documents finished before patch-04
+   have a stored PDF, which is served as it is.
 
    sg_review deliberately logs nothing: you looking at your own document is
    not a signer opening it, and a certificate full of phantom "opened"
    events would be worthless. */
-async function fetchDoc(id){
+async function fetchDoc(id, ref){
   if (DCACHE[id]) return DCACHE[id];
+  ref = ref || refOf(sentEntry(id) || {id});
 
   let e;
-  try { e = await S.rpc('sg_review', {p_id: id}); }
+  try { e = await S.rpc('sg_review', {p_id: ref}); }
   catch(err){
     // PostgREST answers an unknown function with "Could not find the function".
     if (/could not find the function|schema cache/i.test(err.message))
@@ -2404,13 +2491,11 @@ async function fetchDoc(id){
   } else {
     if (!e.pdf) throw new Error('The original document is missing from the server.');
     let events = [];
-    try { events = (await S.rpc('sg_events', {p_id: id})) || []; } catch(_){}
+    try { events = (await S.rpc('sg_events', {p_id: ref})) || []; } catch(_){}
     const doc = Object.assign({}, e.doc, {
       id: e.id, title: e.title, sender: e.sender, pageCount: e.pageCount,
       pdfSha256: e.pdfSha256, createdAt: e.createdAt, events
     });
-    // 'signed' with no stored PDF means the last signer's upload failed.
-    // Rebuilding gives the same document; only the stored copy is missing.
     const draft = e.status !== 'signed';
     const bytes = await S.buildSignedPdf(S.b64ToBytes(e.pdf), doc, {draft});
     info = {id, title: e.title, draft, sha256: null, bytes, env: e,
@@ -2499,7 +2584,10 @@ function openViewer(info, standalone){
 function emailDoc(info){
   const r  = DROW[info.id];
   const to = ((r && r.signers) || []).map(s => s.email).filter(Boolean).join(',');
-  const link = appUrl() + '#v=' + info.id;
+  // Always the read-only link. Without one (database not patched) there is no
+  // safe link to give out, because the envelope id could also be signed with.
+  const view = info.env && info.env.view;
+  const link = appUrl() + '#v=' + view;
   const subject = (info.draft ? 'In progress: ' : 'Signed: ') + info.title;
   const from = ((info.env && info.env.sender && info.env.sender.name) || '').trim();
 
@@ -2532,11 +2620,13 @@ function emailDoc(info){
       '<p>' + S.esc(info.title) + (info.draft ? ' — interim copy' : ' — signed') + '</p></div>' +
       '<button class="x">×</button></div>' +
     '<div class="mbody">' +
-      '<button class="btn primary block lg" id="mlink">Send a link  →</button>' +
-      '<p class="note" style="margin:9px 0 18px">Opens Gmail with a link that shows the ' +
-        'document in the browser, on any device, with its own download button. Nothing to ' +
-        'attach. Anyone who has the link can open it, so send it only to people who should ' +
-        'see the document.</p>' +
+      (view
+        ? '<button class="btn primary block lg" id="mlink">Send a link  →</button>' +
+          '<p class="note" style="margin:9px 0 18px">Opens Gmail with a link that shows the ' +
+            'document in the browser, on any device, with its own download button. It can be ' +
+            'read but not signed or changed. Anyone who has the link can open it, so send it ' +
+            'only to people who should see the document.</p>'
+        : '') +
       '<button class="btn block lg" id="mfile">Save the PDF, then write the email  →</button>' +
       '<p class="note" style="margin:9px 0 0">Downloads ' + S.esc(info.filename) +
         ' and opens Gmail, for you to attach it from your downloads folder.</p>' +
@@ -2547,7 +2637,7 @@ function emailDoc(info){
     '</div>' +
     '<div class="mfoot"><div class="spacer"></div><button class="btn" id="mcancel">Cancel</button></div>');
 
-  m.querySelector('#mlink').onclick = () => {
+  if (view) m.querySelector('#mlink').onclick = () => {
     window.open(compose(linkBody), '_blank', 'noopener');
     m.remove();
   };
@@ -2561,13 +2651,13 @@ function emailDoc(info){
 
 /* Someone opened a #v= link. Show them the document and nothing else: no
    console, no signing, no way to reach anybody else's envelope. */
-async function renderSharedDoc(id){
+async function renderSharedDoc(ref){
   root.innerHTML = '<div class="start"><div class="startcard">' +
     '<h1>Signet</h1><p class="sub" id="bootmsg">Fetching the document…</p></div></div>';
   const warn = S.libWarning();
   if (warn){ document.getElementById('bootmsg').outerHTML = warn; return; }
   try {
-    openViewer(await fetchDoc(id), true);
+    openViewer(await fetchDoc(ref, ref), true);
   } catch(err){
     document.getElementById('bootmsg').outerHTML =
       '<div class="empty" style="max-width:420px;margin:24px auto;text-align:left;line-height:1.6">' +
@@ -2998,12 +3088,10 @@ function drawRightSend(rail){
    the whole reason for the backend: an attachment cannot be opened on an
    iPhone (iOS refuses to run scripts in mail attachments), and a link needs no
    saving, no Files app and no picker. */
-/* Each signer gets a link carrying their own id, so several people can hold
-   links to the same envelope and sign at the same time without the app having
-   to guess which of them is currently viewing it. */
-function signLink(envId, signerId){
-  return appUrl() + '#s=' + envId + (signerId ? '&w=' + signerId : '');
-}
+/* Each signer has a secret link of their own, issued by the server. It signs
+   as that person and nobody else, so several people can sign at the same time
+   and none of them can sign for another. */
+const signLink = token => appUrl() + '#s=' + token;
 
 async function sendForSignature(going){
   const btn = document.getElementById('build');
@@ -3028,7 +3116,7 @@ async function sendForSignature(going){
     delete doc.sender;
 
     const sha = await S.sha256Hex(A.pdfBytes);
-    const id  = await S.rpc('sg_create', {
+    const sent = await S.rpc('sg_send', {
       p_key: key,
       p_title: A.doc.title,
       p_message: A.doc.message || '',
@@ -3041,55 +3129,67 @@ async function sendForSignature(going){
       p_user_agent: navigator.userAgent
     });
 
-    rememberSent(id, A.doc.title, going);
-    showSentModal(id, going);
+    keyCheck(sent);
+    rememberSent(sent, A.doc.title, going);
+    showSentModal(sent.links, going,
+      {title: A.doc.title, message: A.doc.message, from: A.doc.sender.name});
   } catch(e){
-    if (/passphrase/i.test(e.message)) S.store.del('senderkey');   // let them retype it
-    S.toast(e.message, 6000);
+    S.toast(S.notPatched(e) ? PATCH_MSG : e.message, 7000);
   } finally {
     if (btn){ btn.disabled = false; btn.textContent = 'Send for signature'; }
   }
 }
 
-/* The passphrase only gates creating envelopes, so it lives on the sending
-   device and signers never see it. */
+const PATCH_MSG = 'Your database needs its update first. Run supabase/patch-04-private-links.sql ' +
+                  'in the Supabase SQL editor, then reload this page.';
+
+/* A refused passphrase comes back as {error}, not as a failure. Drop a wrong
+   one so it can be typed again. */
+function keyCheck(r){
+  if (!r || !r.error) return;
+  if (/^wrong sender passphrase/i.test(r.error)) S.store.del('senderkey');
+  throw new Error(r.error);
+}
+
+/* The passphrase sends documents and opens the list of everything sent, so it
+   lives only on the sender's own devices. Signers never see it. */
 async function senderKey(){
   const saved = S.store.get('senderkey', null);
   if (saved) return saved;
   const v = prompt('Sender passphrase\n\nThis is the one you set in your Supabase project. ' +
                    'It is asked once per device, and signers never need it.');
-  if (v === null) return null;
-  S.store.set('senderkey', v);
-  return v;
+  if (v === null || !v.trim()) return null;
+  S.store.set('senderkey', v.trim());
+  return v.trim();
 }
 
-function rememberSent(id, title, going){
+function rememberSent(sent, title, going){
   const list = S.store.get('sent', []);
-  list.unshift({id, title, at: new Date().toISOString(),
-                to: going.map(s => s.name || s.email).join(', '),
-                links: going.map(s => ({id: s.id, name: s.name, email: s.email}))});
-  S.store.set('sent', list.slice(0, 60));
+  list.unshift({id: sent.id, ref: sent.view, title, at: new Date().toISOString(),
+                to: going.map(s => s.name || s.email).join(', ')});
+  S.store.set('sent', list);
 }
 
-function showSentModal(id, going){
-  const subject = 'Please sign: ' + A.doc.title;
-  const sig = A.doc.message ? A.doc.message + '\n\n' : '';
-  const from = 'Thanks,\n' + (A.doc.sender.name || '');
+function showSentModal(links, going, d){
+  const subject = 'Please sign: ' + d.title;
+  const sig = d.message ? d.message + '\n\n' : '';
+  const from = 'Thanks,\n' + (d.from || '');
 
   const oneBody = s =>
     'Hi ' + (s.name ? s.name.split(/\s+/)[0] : '') + ',\n\n' +
-    'Please sign "' + A.doc.title + '". Just open this link and sign — it works ' +
-    'on a phone, and there is nothing to download or install:\n\n' +
-    signLink(id, s.id) + '\n\n' + sig + from;
+    'Please sign "' + d.title + '". Just open this link and sign — it works ' +
+    'on a phone, and there is nothing to download or install. The link is yours ' +
+    'alone, so please do not forward it:\n\n' +
+    signLink(links[s.id]) + '\n\n' + sig + from;
 
-  // One message to everybody, each person's own link beside their name. This is
-  // the quickest way to get a simultaneous round out through Gmail.
+  // One message to everybody, each person's own link beside their name. Quick,
+  // but everyone then holds everyone's link, so it is the second choice.
   const allBody =
     'Hi all,\n\n' +
-    'Please sign "' + A.doc.title + '". Each of you has your own link below — ' +
+    'Please sign "' + d.title + '". Each of you has your own link below — ' +
     'open yours and sign. It works on a phone, and there is nothing to download ' +
     'or install. You do not need to wait for anyone else.\n\n' +
-    going.map(s => '• ' + (s.name || s.email) + ':\n  ' + signLink(id, s.id)).join('\n\n') +
+    going.map(s => '• ' + (s.name || s.email) + ':\n  ' + signLink(links[s.id])).join('\n\n') +
     '\n\n' + sig + from;
 
   const compose = (to, body) => 'https://mail.google.com/mail/?view=cm&fs=1&to=' +
@@ -3100,8 +3200,8 @@ function showSentModal(id, going){
       '<span class="dot"></span>' +
       '<span class="who"><span class="nm">' + S.esc(s.name || 'Signer ' + (i + 1)) + '</span>' +
       '<span class="em">' + S.esc(s.email) + '</span></span>' +
-      '<button class="btn sm" data-copy="' + S.esc(signLink(id, s.id)) + '">Copy link</button>' +
-      '<a class="btn sm" href="' + compose(s.email, oneBody(s)) + '" target="_blank" rel="noopener">Gmail</a>' +
+      '<button class="btn sm" data-copy="' + S.esc(signLink(links[s.id])) + '">Copy link</button>' +
+      '<button class="btn sm" data-mail="' + i + '">Gmail</button>' +
     '</div>').join('');
 
   const m = modal(
@@ -3110,21 +3210,52 @@ function showSentModal(id, going){
       ', each with their own link. They can all sign at once — nobody waits their turn.</p></div>' +
       '<button class="x">×</button></div>' +
     '<div class="mbody">' +
-      '<button class="btn primary block lg" id="mailall">' +
-        'Email all ' + going.length + ' in one message →</button>' +
-      '<p class="note" style="margin:9px 0 16px">Opens Gmail addressed to everyone, with each ' +
-        'person’s own link next to their name.</p>' +
-      '<h3 class="minih">Or send them one at a time</h3>' +
+      '<button class="btn primary block lg" id="mailnext"></button>' +
+      '<p class="note" style="margin:9px 0 16px">' + (going.length > 1
+        ? 'Opens a ready-written Gmail message. Send it, come back here, and press again for ' +
+          'the next person.'
+        : 'Opens a ready-written Gmail message with their link.') + '</p>' +
       '<div class="sendlist">' + rows + '</div>' +
       '<div class="note info" style="margin-top:14px">A link lets whoever holds it sign as that ' +
-        'person, so send each one only to its owner. Progress shows on the Signet home screen.</div>' +
+        'person, so send each one only to its owner. Progress, and these links if you need ' +
+        'them again, are under Your documents on the home screen.</div>' +
+      (going.length > 1
+        ? '<button class="btn block" id="mailall" style="margin-top:14px">Email everyone in one message</button>' +
+          '<p class="note" style="margin:7px 0 0">Quicker, but everyone sees everyone’s link and ' +
+            'could sign for someone else. Use it only when they all trust each other.</p>'
+        : '') +
     '</div>' +
     '<div class="mfoot"><div class="spacer"></div>' +
       '<button class="btn" id="done">Done</button></div>', true);
 
-  m.querySelector('#mailall').onclick = () =>
+  // One tap per person: a browser only lets a page open one tab per tap.
+  const done = new Set();
+  const next = m.querySelector('#mailnext');
+  const paintNext = () => {
+    const i = going.findIndex((_, n) => !done.has(n));
+    next.disabled = i < 0;
+    next.dataset.i = i;
+    next.textContent = i < 0 ? '✓ Every message has been opened'
+      : 'Email ' + (going[i].name || going[i].email) +
+        (going.length > 1 ? ' (' + (done.size + 1) + ' of ' + going.length + ')' : '') + ' →';
+  };
+  const mailTo = i => {
+    window.open(compose(going[i].email, oneBody(going[i])), '_blank', 'noopener');
+    done.add(i);
+    m.querySelector('[data-mail="' + i + '"]').textContent = '✓ Gmail';
+    paintNext();
+  };
+  next.onclick = () => mailTo(+next.dataset.i);
+  m.querySelectorAll('[data-mail]').forEach(b => { b.onclick = () => mailTo(+b.dataset.mail); });
+  paintNext();
+
+  const all = m.querySelector('#mailall');
+  if (all) all.onclick = () =>
     window.open(compose(going.map(s => s.email).join(','), allBody), '_blank', 'noopener');
-  m.querySelector('#done').onclick = () => { m.remove(); drawChrome(); };
+  m.querySelector('#done').onclick = () => {
+    m.remove();
+    if (document.getElementById('stage')) drawChrome();      // not on the home screen
+  };
   m.querySelectorAll('[data-copy]').forEach(b => b.onclick = async () => {
     try { await navigator.clipboard.writeText(b.dataset.copy); b.textContent = 'Copied'; }
     catch(_){ prompt('Copy this link', b.dataset.copy); }
@@ -3433,8 +3564,8 @@ function bindKeys(){
   });
 }
 
-/* A signing link is #s=<envelope id>. Opening one goes straight into the
-   document — that single tap is the point of the whole backend. */
+/* A signing link is #s=<that signer's secret>. Opening one goes straight into
+   the document — that single tap is the point of the whole backend. */
 async function boot(){
   const src = location.hash + location.search;
 
@@ -3445,9 +3576,10 @@ async function boot(){
 
   const m = /[#?&]s=([0-9a-f]{8,64})/i.exec(src);
   if (!m){ renderStart(); return; }
-  // Which signer this link belongs to. Links sent before per-signer links
-  // existed carry no w=, so fall back to the first outstanding signer.
-  const who = (/[#?&]w=([A-Za-z0-9_-]{2,40})/.exec(src) || [])[1] || null;
+  // Links sent before patch-04 hold the envelope id and name the signer in w=,
+  // or not at all, in which case it is the first outstanding one. For a
+  // private link the server says whose it is.
+  let who = (/[#?&]w=([A-Za-z0-9_-]{2,40})/.exec(src) || [])[1] || null;
 
   root.innerHTML = '<div class="start"><div class="startcard">' +
     '<h1>Signet</h1><p class="sub" id="bootmsg">Opening your document…</p></div></div>';
@@ -3458,8 +3590,10 @@ async function boot(){
     const e = await S.rpc('sg_open', {p_id: m[1], p_user_agent: navigator.userAgent});
     if (!e) throw new Error('This signing link is not valid. Ask the sender for a new one.');
 
+    if (e.signerId) who = e.signerId;
+
     if (e.status === 'signed'){
-      renderAlreadySigned(e);
+      renderAlreadySigned(e, m[1]);
       return;
     }
     const all = e.doc.signers || [];
@@ -3475,7 +3609,7 @@ async function boot(){
     startSigner({
       id: e.id, title: e.title, message: e.message, sender: e.sender,
       pdf: e.pdf, pdfSha256: e.pdfSha256, pageCount: e.pageCount,
-      createdAt: e.createdAt, envelope: e.id,
+      createdAt: e.createdAt, envelope: e.id, ref: m[1],
       signers: e.doc.signers, fields: e.doc.fields, currentSigner: mine.id
     });
   } catch(err){
@@ -3504,7 +3638,7 @@ function renderYouAreDone(e, mine){
     '</div></div>';
 }
 
-function renderAlreadySigned(e){
+function renderAlreadySigned(e, ref){
   root.innerHTML = '<div class="start"><div class="startcard">' +
     '<div class="tick" style="margin:0 auto 14px">✓</div>' +
     '<h1>Already signed</h1>' +
@@ -3513,10 +3647,9 @@ function renderAlreadySigned(e){
     '</div></div>';
   document.getElementById('getpdf').onclick = async () => {
     try {
-      const r = await S.rpc('sg_signed', {p_id: e.id});
-      if (!r || !r.pdf) return S.toast('The finished PDF is not stored yet', 4000);
-      await S.shareOrDownload(S.safeName(r.title) + ' — signed.pdf',
-        new Blob([S.b64ToBytes(r.pdf)], {type: 'application/pdf'}), 'Signed: ' + r.title);
+      const info = await fetchDoc(e.id, ref);
+      await S.shareOrDownload(info.filename,
+        new Blob([info.bytes], {type: 'application/pdf'}), 'Signed: ' + info.title);
     } catch(err){ S.toast(err.message, 5000); }
   };
 }

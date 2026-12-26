@@ -1,17 +1,10 @@
--- Set your real sender passphrase.
+-- Change your sender passphrase.
 --
--- Run this in Supabase → SQL Editor. Type your passphrase directly here, in
--- the browser — do not put it in a file in this repo, which is public.
+-- Run this in Supabase → SQL Editor. Type the passphrase there, in the browser,
+-- never in this file: the repo is public. At least 16 characters; five or six
+-- unrelated words is ideal.
 --
--- The passphrase gates creating envelopes. Signers never need it; you type it
--- once per device you send from.
+-- It is needed to send, and it opens the list of everything you have sent.
+-- Signet asks for it once per device. Signers never need it.
 
-insert into config (id, key_hash)
-values (1, encode(extensions.digest('TYPE-YOUR-PASSPHRASE-HERE', 'sha256'), 'hex'))
-on conflict (id) do update set key_hash = excluded.key_hash;
-
--- Optional: clear out the test envelopes created while setting this up.
--- Check what you have first:
---     select id, title, created_at, status from envelopes order by created_at;
--- Then remove the throwaways by title:
---     delete from envelopes where title in ('Security probe', 'probe');
+select set_sender_passphrase('TYPE-YOUR-NEW-PASSPHRASE-HERE');

@@ -22,11 +22,15 @@ So the app and the document travel separately:
 
 - **The app** is published once at a stable `https://` address.
 - **The document** is uploaded to a Supabase project when you press send, and
-  each signer gets a link carrying a 128-bit envelope id and their own signer
-  id. They tap it, sign, and are done.
+  each signer gets a private 128-bit link of their own. They tap it, sign, and
+  are done.
 
-Everyone can sign at the same time. Nobody waits their turn, and the server
-merges each person's values so one signer cannot overwrite another's.
+Everyone can sign at the same time. Nobody waits their turn. A signing link
+signs as one person, once: it cannot sign for anybody else, and it cannot
+change a signature already made. A view link can only read.
+
+The finished PDF is built in the browser from the server's record each time it
+is opened. No signer's device supplies it, so none can substitute one.
 
 ### What the backend is for
 
@@ -39,16 +43,20 @@ which is the point of an audit record.
 
 Every table has row-level security on with **no policies**, so direct table
 access is denied to everyone, the public anon key included. All access runs
-through `security definer` functions keyed by an unguessable envelope id, so the
-key embedded in the page cannot enumerate anything.
+through `security definer` functions keyed by unguessable links, so the key
+embedded in the page cannot enumerate anything. Listing what you have sent
+needs your passphrase, which is stored hashed, must be at least 16 characters,
+and allows ten wrong guesses per address in 15 minutes.
 
 ## Setting it up
 
 1. Create a Supabase project. Copy its URL and anon key into the `SB_URL` and
    `SB_KEY` constants near the top of the engine script in `index.html`.
-2. Run `supabase/schema.sql` in the SQL editor. **Change the passphrase on the
-   last line first** — it is what stops a stranger who finds your site from
-   filling your database. You type it once per device; signers never need it.
+2. Paste `supabase/schema.sql` into the SQL editor. **Type a passphrase where
+   it says so near the top, in the editor and not in the file**, then run it.
+   You need it to send, and it opens the list of everything you have sent. You
+   type it once per device; signers never need it. To change it later, use
+   `supabase/set-passphrase.sql`.
 3. Publish the folder to any static host. With GitHub Pages: push it, then
    Settings → Pages → Source `Deploy from a branch`, branch `main`, folder `/`.
 
@@ -56,13 +64,21 @@ The app reads its own address from `location`, so the links it writes into your
 Gmail message point at the right place automatically. To override that — a
 custom domain, say — use *Change this address* in the send dialog.
 
-If you already have Signet running, apply the patches in order instead of
-re-running the whole schema:
+If you already have Signet running, apply the patches you have not run yet, in
+order, instead of re-running the whole schema. Do not go back and re-run an
+older one afterwards: it would put old versions of some functions back.
 
 | file | what it adds |
 | --- | --- |
 | `supabase/patch-01-search-path.sql` | fixes pgcrypto resolution in the security-definer functions |
 | `supabase/patch-02-review.sql` | `sg_review`, and signer colour / field counts in `sg_status` — needed for viewing and progress |
+| `supabase/patch-03-revoke-internals.sql` | hides the internal functions from the public key |
+| `supabase/patch-04-private-links.sql` | private signing links, sign-once, no replaceable final PDF, the document list on every device, a new passphrase — needed for sending |
+
+Links sent before patch 04 keep working in their old form: they can no longer
+change a signature that has been made, but someone holding one could still sign
+for a person who has not signed yet. For a document where that matters, send it
+again.
 
 ## Using it
 
@@ -74,8 +90,9 @@ re-running the whole schema:
 3. Signing it yourself is optional — press *I sign this too* only if you want a
    field of your own.
 4. *Continue to send* → *Send to N signers*.
-5. Gmail opens with the message written and everyone addressed, each person's
-   own link beside their name. Or send them one at a time.
+5. Press *Email …* once per person: Gmail opens with that person's message
+   written and only their own link in it. *Email everyone in one message* is
+   quicker, but then everyone holds everyone's link.
 
 **To sign something someone sent you**
 
@@ -106,11 +123,14 @@ asked to remember it.
 
 **To follow and share a document**
 
-Everything you have sent appears under **Your documents** on the home screen,
-split into *In progress*, *Completed* and *Archived*. Each row shows how many
-of the signatures are in; open it to see exactly who has signed and when.
+Everything you have sent, from any device, appears under **Your documents** on
+the home screen, split into *In progress*, *Completed* and *Archived*. On a new
+device press *Show documents sent from my other devices* and enter your
+passphrase once. Each row shows how many of the signatures are in; open it to
+see exactly who has signed and when.
 
-Three actions, at any stage:
+Three actions, at any stage, plus *Signing links* to get the links back for
+whoever has not signed yet:
 
 - **View** — reads the document in the page, signatures and certificate
   included. No download, no share sheet, no second app.
@@ -129,8 +149,9 @@ working.
 
 **The certificate.** Every finished PDF carries a *Certificate of Completion*
 listing the envelope id, the original's SHA-256 fingerprint, each signer with
-their email, timestamp, IP, device and consent text, and the full server-side
-event log. It runs to as many pages as it needs.
+their email, timestamp, IP, device and consent text, and the server-side event
+log up to completion. If a signer corrected their name or email, it also shows
+who the document was sent to. It runs to as many pages as it needs.
 
 ## Requirements
 

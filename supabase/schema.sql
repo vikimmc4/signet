@@ -223,7 +223,9 @@ begin
    where id = p_id;
 end $$;
 
--- Status of the envelopes whose ids the caller already holds.
+-- Status of the envelopes whose ids the caller already holds. The field count
+-- per signer matters: someone with no fields can never sign, so they must not
+-- count towards "3 of 8 signed".
 create or replace function sg_status(p_ids text[])
 returns jsonb
 language sql security definer set search_path = public, extensions as $$
@@ -235,11 +237,46 @@ language sql security definer set search_path = public, extensions as $$
            'completedAt', completed_at,
            'hasSigned',   signed_b64 is not null,
            'signers',     (select jsonb_agg(jsonb_build_object(
-                             'name', s ->> 'name', 'email', s ->> 'email',
-                             'signedAt', s ->> 'signedAt'))
+                             'id',       s ->> 'id',
+                             'name',     s ->> 'name',
+                             'email',    s ->> 'email',
+                             'color',    s ->> 'color',
+                             'isMe',     coalesce((s ->> 'isMe')::boolean, false),
+                             'signedAt', s ->> 'signedAt',
+                             'fields',   (select count(*)
+                                            from jsonb_array_elements(doc -> 'fields') f
+                                           where f ->> 'signer' = s ->> 'id')))
                            from jsonb_array_elements(doc -> 'signers') s)
          ) order by created_at desc), '[]'::jsonb)
   from envelopes where id = any(p_ids)
+$$;
+
+-- Everything the sender needs to put one of their own documents on screen:
+-- the original PDF (or the finished one, if it exists), the signers and their
+-- values, and the status. Only one of the two PDFs is ever returned.
+--
+-- Deliberately NOT sg_open. Opening is an event that belongs in the audit
+-- trail, and the sender glancing at their own document is not a signer
+-- opening it. Logging a phantom "opened" here would make the certificate lie.
+create or replace function sg_review(p_id text)
+returns jsonb
+language sql security definer set search_path = public, extensions as $$
+  select jsonb_build_object(
+    'id',           id,
+    'title',        title,
+    'message',      message,
+    'sender',       jsonb_build_object('name', sender_name, 'email', sender_email),
+    'pdf',          case when signed_b64 is null then pdf_b64 else null end,
+    'pdfSha256',    pdf_sha256,
+    'pageCount',    page_count,
+    'doc',          doc,
+    'status',       status,
+    'createdAt',    created_at,
+    'completedAt',  completed_at,
+    'signed',       signed_b64,
+    'signedSha256', signed_sha256
+  )
+  from envelopes where id = p_id
 $$;
 
 create or replace function sg_signed(p_id text)
@@ -269,6 +306,7 @@ grant execute on function sg_open(text,text)                                    
 grant execute on function sg_sign(text,text,jsonb,text,text)                           to anon;
 grant execute on function sg_store_signed(text,text,text)                              to anon;
 grant execute on function sg_status(text[])                                            to anon;
+grant execute on function sg_review(text)                                              to anon;
 grant execute on function sg_signed(text)                                              to anon;
 grant execute on function sg_events(text)                                              to anon;
 

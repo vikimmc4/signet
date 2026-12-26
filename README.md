@@ -1,80 +1,130 @@
 # Signet
 
 A single-file PDF e-signing app. Prepare a PDF, place signature / date / text
-fields for each recipient, and email a signing request that opens on any
-device — phone included.
+fields for each recipient, and email everyone a link that opens on any device —
+phone included. Watch it come back signature by signature, and read, download
+or forward it at any point.
 
 `index.html` is the whole application. There is nothing to build or install.
 
-## Why signing requests are data files, not web pages
+## How it works
+
+Signers get a **link**, not an attachment.
 
 The obvious design is to email a self-contained HTML page that the signer just
 opens. That works on desktop and fails on iPhone: since iOS 13, Apple Mail and
 the Gmail app preview HTML attachments through Quick Look / WebView with
-**JavaScript disabled**, so the page arrives inert.
+**JavaScript disabled**, so the page arrives inert. Asking the signer to save a
+data file and feed it back into a web app works, but it costs them seven taps
+and a trip through the Files app.
 
 So the app and the document travel separately:
 
-- **The app** is published once at a stable `https://` address. It holds no
-  documents — it is the blank tool.
-- **The document** travels as a small `.signet.json` file attached to your
-  email. The signer opens the published app and loads that file.
+- **The app** is published once at a stable `https://` address.
+- **The document** is uploaded to a Supabase project when you press send, and
+  each signer gets a link carrying a 128-bit envelope id and their own signer
+  id. They tap it, sign, and are done.
 
-Your PDF therefore never touches the host, and there is no per-document upload,
-no database, and no account for anyone.
+Everyone can sign at the same time. Nobody waits their turn, and the server
+merges each person's values so one signer cannot overwrite another's.
 
-## Publishing it
+### What the backend is for
 
-Any static host works. With GitHub Pages:
+Three things: holding the document between send and signature, recording the
+audit trail, and giving you progress.
 
-1. Create a new public repository (for example `signet`).
-2. Push this folder to it.
-3. Settings → Pages → Source: `Deploy from a branch`, branch `main`, folder `/`.
+Timestamps come from `now()` on the database and IP addresses are read from the
+request headers by the database itself — both outside the signer's control,
+which is the point of an audit record.
 
-The app reads its own address from `location`, so once it is served over
-`https://` the signer instructions it writes into your Gmail message point at
-the right place automatically. To override that — a custom domain, say — use
-*Change this address* in the send dialog.
+Every table has row-level security on with **no policies**, so direct table
+access is denied to everyone, the public anon key included. All access runs
+through `security definer` functions keyed by an unguessable envelope id, so the
+key embedded in the page cannot enumerate anything.
+
+## Setting it up
+
+1. Create a Supabase project. Copy its URL and anon key into the `SB_URL` and
+   `SB_KEY` constants near the top of the engine script in `index.html`.
+2. Run `supabase/schema.sql` in the SQL editor. **Change the passphrase on the
+   last line first** — it is what stops a stranger who finds your site from
+   filling your database. You type it once per device; signers never need it.
+3. Publish the folder to any static host. With GitHub Pages: push it, then
+   Settings → Pages → Source `Deploy from a branch`, branch `main`, folder `/`.
+
+The app reads its own address from `location`, so the links it writes into your
+Gmail message point at the right place automatically. To override that — a
+custom domain, say — use *Change this address* in the send dialog.
+
+If you already have Signet running, apply the patches in order instead of
+re-running the whole schema:
+
+| file | what it adds |
+| --- | --- |
+| `supabase/patch-01-search-path.sql` | fixes pgcrypto resolution in the security-definer functions |
+| `supabase/patch-02-review.sql` | `sg_review`, and signer colour / field counts in `sg_status` — needed for viewing and progress |
 
 ## Using it
 
 **To send something for signature**
 
 1. Drop a PDF in.
-2. Add the recipient's name and email, then place their fields on the page.
-   Each person gets their own colour.
-3. *Continue to send* → fill any fields of your own → *Build the signing
-   request*.
-4. Gmail opens with the message written. Attach the `.signet.json` file and
-   send.
+2. Add each recipient's name and email, then place their fields on the page.
+   Each person gets their own colour. Up to 12 signers.
+3. Signing it yourself is optional — press *I sign this too* only if you want a
+   field of your own.
+4. *Continue to send* → *Send to N signers*.
+5. Gmail opens with the message written and everyone addressed, each person's
+   own link beside their name. Or send them one at a time.
 
 **To sign something someone sent you**
 
-1. Save the attached `.signet.json` file.
-2. Open the published app and choose *I was asked to sign something*.
-3. Tap the highlighted boxes, then *Finish*. On a phone the signed PDF goes
-   straight to the share sheet; on desktop it downloads.
+Tap the link. Tap the highlighted boxes. Press *Finish*. On a phone the signed
+PDF goes to the share sheet; on desktop it downloads.
 
-Every finished PDF gets a **Certificate of Completion** page listing the
-envelope ID, each signer, their email, and the timestamp and browser they
-signed from.
+**To follow and share a document**
 
-**Drafts.** *Save draft* writes a `.signet.json` you can reopen later from
-*Resume a saved draft* — the PDF and all placed fields come back with it.
+Everything you have sent appears under **Your documents** on the home screen,
+split into *In progress*, *Completed* and *Archived*. Each row shows how many
+of the signatures are in; open it to see exactly who has signed and when.
+
+Three actions, at any stage:
+
+- **View** — reads the document in the page, signatures and certificate
+  included. No download, no share sheet, no second app.
+- **Download** — saves the PDF straight to this computer.
+- **Email** — either a link that opens the document in a browser (nothing to
+  attach), or saves the PDF and opens Gmail for you to attach it.
+
+A document that is still out for signature is rebuilt on the spot from the
+original plus whatever has been signed so far. Every page of that copy is
+stamped **IN PROGRESS — NOT YET COMPLETE** and its certificate names who has
+not signed yet, so a half-signed copy cannot be passed off as the executed one.
+
+*Archive* puts a document away without losing it; *Forget* drops it from this
+browser's list only — the document stays on the server and its links keep
+working.
+
+**The certificate.** Every finished PDF carries a *Certificate of Completion*
+listing the envelope id, the original's SHA-256 fingerprint, each signer with
+their email, timestamp, IP, device and consent text, and the full server-side
+event log. It runs to as many pages as it needs.
 
 ## Requirements
 
-Needs an internet connection on load, for `pdf.js` and `pdf-lib` from a CDN.
-If they cannot be reached the app says so plainly rather than failing on the
-first click. Everything else — rendering, signing, PDF generation — happens
-locally in the browser.
+Needs an internet connection: `pdf.js` and `pdf-lib` come from a CDN, and the
+backend is remote. If the libraries cannot be reached the app says so plainly
+rather than failing on the first click. Rendering, signing and PDF generation
+all happen locally in the browser.
 
 ## Limits worth knowing
 
 - Signatures are flattened images stamped into the PDF. This is not a
   cryptographic digital signature (no PKI, no tamper detection); it is the same
   class of evidence as a scanned wet signature plus an audit record.
-- Signing is sequential and manual: for multiple signers you send each request
-  in turn.
-- Nothing is tracked server-side, so the app cannot tell you whether a signer
-  has opened their request.
+- A link is a capability: whoever holds a signing link can sign as that person,
+  and whoever holds a view link can read and download the document. Send each
+  one only to the person it belongs to.
+- Your PDF is stored in your Supabase project for as long as you leave it
+  there. Delete rows yourself in the SQL editor —
+  `supabase/cleanup-test-data.sql` is a starting point.

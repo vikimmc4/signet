@@ -421,6 +421,72 @@ textarea.inp{resize:vertical;min-height:64px;line-height:1.5}
   text-decoration:underline;text-underline-offset:2px;cursor:pointer
 }
 
+/* ---------- documents panel on the home screen ---------- */
+.docs{margin-top:34px;text-align:left;border-top:1px solid var(--line);padding-top:20px}
+.dhead{display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+.dhead h3{
+  margin:0;font-size:11px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--ink-3)
+}
+.dfilters{display:flex;gap:3px;background:var(--line-2);padding:3px;border-radius:9px;margin-left:auto}
+.dfilters button{
+  border:0;background:transparent;color:var(--ink-2);font-size:12px;font-weight:600;
+  padding:5px 11px;border-radius:7px;white-space:nowrap
+}
+.dfilters button.on{background:var(--panel);color:var(--ink);box-shadow:0 1px 3px rgba(16,24,40,.1)}
+.dlist{display:flex;flex-direction:column;gap:8px}
+.dcard{border:1px solid var(--line);border-radius:12px;background:var(--panel);overflow:hidden}
+.dcard.done{border-color:color-mix(in srgb,var(--ok) 32%,var(--line))}
+.dtop{display:flex;align-items:center;gap:13px;padding:12px 14px;cursor:pointer;background:none;border:0;width:100%;text-align:left}
+.dtop:hover{background:var(--panel-2)}
+.dtop .tt{flex:1;min-width:0}
+.dtop .tt b{
+  display:block;font-size:14px;font-weight:620;white-space:nowrap;overflow:hidden;text-overflow:ellipsis
+}
+.dtop .tt span{font-size:11.5px;color:var(--ink-3)}
+.dtop .chev{color:var(--ink-3);font-size:10px;transition:.15s;flex:0 0 auto}
+.dcard.open .dtop .chev{transform:rotate(90deg)}
+.prog{display:flex;align-items:center;gap:9px;flex:0 0 150px}
+.prog .bar{flex:1;height:5px;border-radius:99px;background:var(--line);overflow:hidden}
+.prog .bar i{display:block;height:100%;width:0;background:var(--accent);border-radius:99px;transition:width .35s}
+.dcard.done .prog .bar i{background:var(--ok)}
+.prog .pc{font-size:11px;font-weight:650;color:var(--ink-3);white-space:nowrap}
+.dbody{border-top:1px solid var(--line-2);padding:12px 14px;display:none}
+.dcard.open .dbody{display:block}
+.srow{display:flex;align-items:center;gap:9px;padding:5px 0;font-size:12.5px;min-width:0}
+.srow .dot{width:8px;height:8px;border-radius:99px;background:var(--rc,var(--accent));flex:0 0 8px}
+.srow .nm{font-weight:580;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:40%}
+.srow .em{color:var(--ink-3);font-size:11.5px;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.srow .st{font-size:11.5px;white-space:nowrap}
+.srow .st.yes{color:var(--ok)}
+.srow .st.no{color:var(--ink-3)}
+.dacts{
+  display:flex;gap:7px;flex-wrap:wrap;align-items:center;
+  margin-top:12px;padding-top:11px;border-top:1px solid var(--line-2)
+}
+.pill.part{background:color-mix(in srgb,var(--warn) 20%,transparent);color:var(--warn)}
+
+/* ---------- full-screen document viewer ---------- */
+/* Above the start screen (15) and the slide-over rails (60), but below the
+   modal scrim (100) — the email dialog opens on top of the viewer. */
+.viewer{position:fixed;inset:0;z-index:90;background:var(--bg);display:flex;flex-direction:column}
+.vbar{
+  display:flex;align-items:center;gap:10px;padding:0 14px;height:56px;flex:0 0 56px;
+  background:var(--panel);border-bottom:1px solid var(--line)
+}
+.vbar .vt{flex:1;min-width:0}
+.vbar .vt b{display:block;font-size:14px;font-weight:620;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.vbar .vt span{font-size:11.5px;color:var(--ink-3)}
+.vnote{
+  display:flex;gap:9px;padding:9px 16px;font-size:12.5px;line-height:1.5;
+  background:color-mix(in srgb,var(--warn) 13%,var(--panel));
+  border-bottom:1px solid var(--line);color:var(--ink-2)
+}
+.vpages{
+  flex:1;overflow:auto;padding:22px 16px 48px;display:flex;flex-direction:column;align-items:center;gap:18px
+}
+.vpages canvas{box-shadow:var(--page-shadow);border-radius:3px;background:#fff;max-width:100%;height:auto}
+.vload{margin:70px auto;color:var(--ink-3);font-size:13px;text-align:center;line-height:1.7}
+
 /* ---------- touch & small screens ----------
    On a phone there is no hover, so field handles must be permanently visible,
    and the two rails become slide-over drawers instead of fixed columns. */
@@ -466,6 +532,23 @@ textarea.inp{resize:vertical;min-height:64px;line-height:1.5}
   .sbar .btn{flex:1 1 100%;justify-content:center}
   .sheader{padding:11px 13px;gap:9px}
   .msgbox{margin:0 12px 16px}
+
+  /* A phone has no room for the progress bar beside the title — it drops
+     to its own line under it, and the action buttons share the width. */
+  .dhead h3{width:100%}
+  .dfilters{margin-left:0;width:100%}
+  .dfilters button{flex:1}
+  .dtop{flex-wrap:wrap;row-gap:9px}
+  .dtop .tt{flex:1 1 60%}
+  .prog{flex:1 1 100%;order:5}
+  .dacts .btn{flex:1 1 auto;justify-content:center}
+  .srow .nm{max-width:none;flex:1}
+  .srow .em{display:none}
+
+  .vbar{height:auto;flex:0 0 auto;padding:9px 12px;flex-wrap:wrap;row-gap:8px}
+  .vbar .vt{flex:1 1 100%;order:-1}
+  .vbar .btn{flex:1 1 auto;justify-content:center}
+  .vpages{padding:14px 8px 40px;gap:12px}
 }
 /* Drawer chrome is desktop-only clutter; the toggles hide above the breakpoint. */
 .railtoggle{display:none}
@@ -793,8 +876,11 @@ function hasValue(f){
 /* The certificate flows across as many pages as it needs. A document with
    eight or ten signers produces more rows than one page can hold, and an audit
    record that silently drops signers is worse than none at all. */
-async function auditPages(doc, W, H){
-  const SC = 2, M = 52, R = W - M, KX = M + 118, FOOT = 86;
+/* `draft` marks a copy taken while signatures are still outstanding. The
+   record is then an interim one and must say so on its face, or a half-signed
+   copy could be passed off as the finished document. */
+async function auditPages(doc, W, H, draft){
+  const SC = 2, M = 52, R = W - M, KX = M + 118, FOOT = draft ? 98 : 86;
   const F = (sz, wt) => (wt ? wt + ' ' : '') + sz + 'px ' + TEXT_FONT;
 
   // A scratch context purely for measuring text before anything is drawn.
@@ -855,16 +941,28 @@ async function auditPages(doc, W, H){
     g.scale(SC, SC);
     y = M + 6;
 
-    g.fillStyle = '#4f46e5'; g.fillRect(M, y - 16, 26, 4); y += 14;
+    g.fillStyle = draft ? '#c2410c' : '#4f46e5'; g.fillRect(M, y - 16, 26, 4); y += 14;
     g.fillStyle = '#0f1720'; g.font = F(19, '600');
-    g.fillText('Certificate of Completion', M, y); y += 19;
+    g.fillText(draft ? 'Signature Record — In Progress' : 'Certificate of Completion', M, y); y += 19;
     g.fillStyle = '#6b7480'; g.font = F(10);
-    g.fillText(first ? 'Electronic signature record generated by Signet'
+    g.fillText(first ? (draft ? 'Interim record generated by Signet — signing is not finished'
+                              : 'Electronic signature record generated by Signet')
                      : 'Continued — ' + doc.title, M, y);
     y += 22;
 
     g.strokeStyle = '#e3e7ec'; g.lineWidth = 1;
     g.beginPath(); g.moveTo(M, y); g.lineTo(R, y); g.stroke(); y += 15;
+
+    if (first && draft){
+      const left = shown.length - shown.filter(s => s.signedAt).length;
+      g.fillStyle = '#fdf0e3'; g.fillRect(M, y - 3, R - M, 30);
+      g.fillStyle = '#c2410c'; g.fillRect(M, y - 3, 3, 30);
+      g.fillStyle = '#8a4209'; g.font = F(10.5, '600');
+      g.fillText('This copy is not the final document. ' + left +
+                 (left === 1 ? ' signature is' : ' signatures are') +
+                 ' still outstanding.', M + 12, y + 16);
+      y += 42;
+    }
 
     if (first){
       const kv = (k, v, mono) => {
@@ -968,7 +1066,15 @@ async function auditPages(doc, W, H){
   g.strokeStyle = '#e3e7ec'; g.lineWidth = 1;
   g.beginPath(); g.moveTo(M, fy); g.lineTo(R, fy); g.stroke(); fy += 14;
   g.fillStyle = '#98a1ad'; g.font = F(8.5);
-  [
+  (draft ? [
+    'INTERIM COPY. This document is still out for signature. The record above is accurate as at the',
+    'moment this copy was made, and will change as the remaining signers sign. Do not treat it, or',
+    'circulate it, as the executed document.',
+    '',
+    'Each signature above was applied by the named signer in their own browser. Timestamps and IP',
+    'addresses are recorded by the server at the moment of each action, not taken from the signer’s',
+    'device.'
+  ] : [
     'Each signature above was applied by the named signer in their own browser. Timestamps and IP',
     'addresses are recorded by the server at the moment of each action, not taken from the signer’s',
     'device. To verify the document, hash the original PDF with SHA-256 and compare it against the',
@@ -976,7 +1082,7 @@ async function auditPages(doc, W, H){
     '',
     'This is an electronic signature record. It is not a qualified or notarised signature, and it carries',
     'no cryptographic seal over the finished PDF.'
-  ].forEach((t, i) => g.fillText(t, M, fy + i * 10.5));
+  ]).forEach((t, i) => g.fillText(t, M, fy + i * 10.5));
   pages.push(c);
 
   const out = [];
@@ -984,8 +1090,41 @@ async function auditPages(doc, W, H){
   return out;
 }
 
-/* ---------------- flatten everything into a signed PDF ---------------- */
-async function buildSignedPdf(pdfBytes, doc){
+/* A diagonal "in progress" stamp, drawn on a canvas the size of the viewed
+   page so it can be placed with exactly the same rotation maths as a field.
+   Deliberately pale: it must be impossible to miss and still possible to
+   read the page underneath. */
+async function draftStampPng(vW, vH){
+  const SC = 2, TXT = 'IN PROGRESS — NOT YET COMPLETE';
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(vW * SC));
+  c.height = Math.max(1, Math.round(vH * SC));
+  const g = c.getContext('2d');
+  g.scale(SC, SC);
+  // Rising to the right, but never steeper than ~32°: a portrait page's own
+  // diagonal is near 55°, which is tiring to read.
+  const ang = Math.min(Math.atan2(vH, vW), 0.56);
+  g.translate(vW / 2, vH / 2);
+  g.rotate(-ang);
+
+  let size = 46;
+  g.font = '700 ' + size + 'px ' + TEXT_FONT;
+  const want = Math.min(vW / Math.cos(ang), vH / Math.sin(ang) || Infinity) * 0.84;
+  const got  = g.measureText(TXT).width || 1;
+  size = Math.max(9, Math.min(size, size * want / got));
+  g.font = '700 ' + size + 'px ' + TEXT_FONT;
+
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.globalAlpha = 0.17; g.fillStyle = '#c2410c';
+  g.fillText(TXT, 0, 0);
+  return await canvasPng(c);
+}
+
+/* ---------------- flatten everything into a signed PDF ----------------
+   opts.draft builds an interim copy: every page is stamped and the
+   certificate says plainly that signing is not finished. */
+async function buildSignedPdf(pdfBytes, doc, opts){
+  const draft = !!(opts && opts.draft);
   const {PDFDocument, degrees} = PDFLib;
   const pdf = await PDFDocument.load(pdfBytes.slice(0), {ignoreEncryption: true});
   const pages = pdf.getPages();
@@ -1009,17 +1148,33 @@ async function buildSignedPdf(pdfBytes, doc){
     page.drawImage(img, {x: a.x, y: a.y, width: vw, height: vh, rotate: degrees(rot)});
   }
 
+  // Stamp the original pages of an interim copy — after the fields, so the
+  // stamp sits over the signatures rather than under them.
+  if (draft){
+    for (const page of pages){
+      const W = page.getWidth(), H = page.getHeight();
+      const rot = ((page.getRotation().angle % 360) + 360) % 360;
+      const swap = (rot === 90 || rot === 270);
+      const vW = swap ? H : W, vH = swap ? W : H;
+      try {
+        const img = await pdf.embedPng(await draftStampPng(vW, vH));
+        const a = anchorFor(rot, W, H, 0, vH);
+        page.drawImage(img, {x: a.x, y: a.y, width: vW, height: vH, rotate: degrees(rot)});
+      } catch(e){ /* a missing stamp must not cost you the document */ }
+    }
+  }
+
   // Certificate, sized to match the first page where sensible. It may run to
   // several pages when there are many signers.
   const first = pages[0];
   const aw = first ? Math.min(Math.max(first.getWidth(), 400), 1000) : 612;
   const ah = first ? Math.min(Math.max(first.getHeight(), 400), 1400) : 792;
-  for (const png of await auditPages(doc, aw, ah)){
+  for (const png of await auditPages(doc, aw, ah, draft)){
     const ap = pdf.addPage([aw, ah]);
     ap.drawImage(await pdf.embedPng(png), {x: 0, y: 0, width: aw, height: ah});
   }
 
-  pdf.setTitle(doc.title + ' (signed)');
+  pdf.setTitle(doc.title + (draft ? ' (in progress)' : ' (signed)'));
   pdf.setProducer('Signet');
   pdf.setCreator('Signet');
   pdf.setModificationDate(new Date());
@@ -1660,12 +1815,12 @@ function renderStart(){
   root.innerHTML =
     '<div class="start" id="start"><div class="startcard">' +
       '<h1>Sign it, or send it to be signed.</h1>' +
-      '<p class="sub">Drop a PDF in, put signature boxes where they belong, and email a signing ' +
-      'request that opens on any device. Your document never touches a server.</p>' +
+      '<p class="sub">Drop a PDF in, put signature boxes where they belong, and email everyone ' +
+      'a link that opens on any device. Watch it come back, signature by signature.</p>' +
       '<div class="drop" id="drop">' +
         '<div class="big">📄</div>' +
         '<div class="t1">Drop a PDF here</div>' +
-        '<div class="t2">or tap to choose one · your file stays on this device</div>' +
+        '<div class="t2">or tap to choose one · nothing leaves this device until you send it</div>' +
       '</div>' +
       '<input type="file" accept="application/pdf,.pdf" id="pick" class="hidden">' +
       '<div class="orbar"><span>or</span></div>' +
@@ -1675,8 +1830,8 @@ function renderStart(){
       '<div id="sentwrap"></div>' +
       '<div class="flow">' +
         '<div class="flowc"><div class="n">1</div><b>Place</b><span>Put Signature, Date and Text boxes onto the page, one colour per person.</span></div>' +
-        '<div class="flowc"><div class="n">2</div><b>Send</b><span>Signet writes the Gmail message and gives you a small file to attach.</span></div>' +
-        '<div class="flowc"><div class="n">3</div><b>Get it back</b><span>They open this page, load the file, sign, and send you the finished PDF.</span></div>' +
+        '<div class="flowc"><div class="n">2</div><b>Send</b><span>Signet writes the Gmail message. Everyone gets their own link and can sign at once.</span></div>' +
+        '<div class="flowc"><div class="n">3</div><b>Watch it fill</b><span>Read it here at any point — half signed or finished — then download or email it.</span></div>' +
       '</div>' +
     '</div></div>';
 
@@ -1715,57 +1870,409 @@ function renderStart(){
   renderSent();
 }
 
-/* Documents you have sent, with live status. The ids live on this device;
-   the server is asked only about the ones you already hold. */
+/* ======================================================================
+   YOUR DOCUMENTS — the home-screen shelf.
+
+   The envelope ids live on this device; the server is asked only about the
+   ones you already hold, so nothing here can enumerate anybody else's
+   documents. Every document can be read on screen, saved to this computer
+   or emailed at any stage — half signed, finished, or put away.
+   ====================================================================== */
+
+const DFILTERS = [['live', 'In progress'], ['done', 'Completed'], ['arch', 'Archived']];
+let   DFILTER  = 'live';
+const DROW     = {};      // envelope id -> the latest row from sg_status
+const DOPEN    = {};      // envelope id -> is the card expanded?
+const DCACHE   = {};      // envelope id -> a built document, see fetchDoc
+
+const sentList  = () => S.store.get('sent', []);
+const sentEntry = id => sentList().find(x => x.id === id) || null;
+function patchSent(id, patch){
+  const l = sentList();
+  const i = l.findIndex(x => x.id === id);
+  if (i < 0) return;
+  l[i] = Object.assign({}, l[i], patch);
+  S.store.set('sent', l);
+}
+
+/* A signer with no fields can never sign, so they must not drag the count
+   down. sg_status reports a field count per signer for exactly this; a raw
+   doc from sg_review does not, so the field list is used instead. A server
+   still on the pre-patch sg_status reports neither — then count everyone,
+   which is the old behaviour and better than counting nobody. */
+function progressOf(r, fields){
+  let ss = (r && r.signers) || [];
+  const knowsFields = fields || ss.some(s => s.fields != null);
+  if (knowsFields) ss = ss.filter(s => s.signedAt || (fields
+    ? fields.some(f => f.signer === s.id)
+    : s.fields > 0));
+  return {done: ss.filter(s => s.signedAt).length, total: ss.length, signers: ss};
+}
+
+function bucketOf(entry, r){
+  if (entry.archived) return 'arch';
+  return (r && r.status === 'signed') ? 'done' : 'live';
+}
+
 async function renderSent(){
   const wrap = document.getElementById('sentwrap');
-  const mine = S.store.get('sent', []);
+  const mine = sentList();
   if (!wrap || !mine.length) return;
 
-  wrap.innerHTML = '<div class="sentbox"><h3>Sent for signature</h3>' +
-    '<div class="sentlist" id="sentlist">' +
-    mine.slice(0, 8).map(x => '<div class="sentrow" data-id="' + S.esc(x.id) + '">' +
-      '<div class="si"><b>' + S.esc(x.title) + '</b><span>to ' + S.esc(x.to) + '</span></div>' +
-      '<span class="pill wait">checking…</span></div>').join('') +
-    '</div></div>';
+  wrap.innerHTML =
+    '<div class="docs">' +
+      '<div class="dhead"><h3>Your documents</h3>' +
+        '<div class="dfilters" id="dfilters">' +
+          DFILTERS.map(([k, label]) =>
+            '<button data-f="' + k + '"' + (k === DFILTER ? ' class="on"' : '') + '>' +
+            label + '</button>').join('') +
+        '</div>' +
+      '</div>' +
+      '<div class="dlist" id="dlist"><div class="note">Checking status…</div></div>' +
+    '</div>';
 
-  let rows;
+  wrap.querySelector('#dfilters').onclick = e => {
+    const b = e.target.closest('[data-f]');
+    if (!b) return;
+    DFILTER = b.dataset.f;
+    wrap.querySelectorAll('#dfilters button').forEach(x => x.classList.toggle('on', x === b));
+    paintDocs();
+  };
+
+  let rows = null;
   try { rows = await S.rpc('sg_status', {p_ids: mine.map(x => x.id)}); }
-  catch(e){
-    wrap.querySelectorAll('.pill').forEach(p => {
-      p.textContent = 'unknown';
-      p.title = 'Could not check status: ' + e.message;   // say why, not just "offline"
-    });
-    console.warn('[signet] sg_status failed:', e);
+  catch(e){ console.warn('[signet] sg_status failed:', e); }
+
+  if (!rows){
+    document.getElementById('dlist').innerHTML =
+      '<div class="note warn">Could not reach the server, so these documents cannot be ' +
+      'checked or opened right now. They are safe — try again when you are back online.</div>';
     return;
   }
-  const by = {};
-  (rows || []).forEach(r => { by[r.id] = r; });
+  Object.keys(DROW).forEach(k => delete DROW[k]);
+  Object.keys(DCACHE).forEach(k => delete DCACHE[k]);   // status moved on; rebuild
+  rows.forEach(r => { DROW[r.id] = r; });
+  paintDocs();
+}
 
-  wrap.querySelectorAll('.sentrow').forEach(row => {
-    const r = by[row.dataset.id];
-    const pill = row.querySelector('.pill');
-    if (!r){ pill.textContent = 'not found'; pill.className = 'pill wait'; return; }
-    if (r.status === 'signed'){
-      pill.textContent = 'Signed ✓'; pill.className = 'pill ok';
-      row.classList.add('clickable');
-      row.onclick = () => downloadSigned(r.id, pill);
-    } else {
-      pill.textContent = 'Waiting'; pill.className = 'pill wait';
+function paintDocs(){
+  const list = document.getElementById('dlist');
+  if (!list) return;
+
+  const all = sentList();
+  const show = all.filter(x => bucketOf(x, DROW[x.id]) === DFILTER);
+
+  // Keep the tab labels honest about what is behind them.
+  const counts = {live: 0, done: 0, arch: 0};
+  all.forEach(x => { counts[bucketOf(x, DROW[x.id])]++; });
+  document.querySelectorAll('#dfilters button').forEach(b => {
+    const [, label] = DFILTERS.find(([k]) => k === b.dataset.f);
+    b.textContent = label + (counts[b.dataset.f] ? ' ' + counts[b.dataset.f] : '');
+  });
+
+  if (!show.length){
+    list.innerHTML = '<div class="note">' + (
+      DFILTER === 'live' ? 'Nothing is out for signature. Documents you send appear here with live progress.'
+      : DFILTER === 'done' ? 'No completed documents yet. One lands here as soon as the last signer signs.'
+      : 'Nothing archived. Open any document and press Archive to put it away without losing it.'
+    ) + '</div>';
+    return;
+  }
+
+  list.innerHTML = show.map(x => docCard(x, DROW[x.id])).join('');
+  show.forEach(x => wireCard(x.id));
+}
+
+function docCard(entry, r){
+  const id = entry.id;
+  const p  = progressOf(r);
+  const complete = r && r.status === 'signed';
+  const pct = p.total ? Math.round(100 * p.done / p.total) : 0;
+
+  const pill = !r ? '<span class="pill wait">not on server</span>'
+    : complete ? '<span class="pill ok">Complete</span>'
+    : p.done   ? '<span class="pill part">' + p.done + ' signed</span>'
+    : '<span class="pill wait">Waiting</span>';
+
+  const when = complete && r.completedAt ? 'Completed ' + S.fmtDate(new Date(r.completedAt))
+             : 'Sent ' + S.fmtDate(new Date(entry.at || (r && r.createdAt) || Date.now()));
+
+  const srows = p.signers.map(s =>
+    '<div class="srow" style="--rc:' + S.esc(s.color || '#4f46e5') + '">' +
+      '<span class="dot"></span>' +
+      '<span class="nm">' + S.esc(s.name || 'Unnamed signer') + (s.isMe ? ' (you)' : '') + '</span>' +
+      '<span class="em">' + S.esc(s.email || '') + '</span>' +
+      (s.signedAt
+        ? '<span class="st yes">✓ ' + S.esc(S.fmtStamp(s.signedAt)) + '</span>'
+        : '<span class="st no">waiting</span>') +
+    '</div>').join('') || '<div class="note">No signers recorded.</div>';
+
+  const canOpen = !!r;
+  return '<div class="dcard' + (complete ? ' done' : '') + (DOPEN[id] ? ' open' : '') +
+         '" data-id="' + S.esc(id) + '">' +
+    '<button class="dtop" data-act="toggle">' +
+      '<span class="chev">▶</span>' +
+      '<span class="tt"><b>' + S.esc(entry.title) + '</b><span>' + S.esc(when) +
+        ' · ' + S.esc(entry.to || '') + '</span></span>' +
+      '<span class="prog"><span class="bar"><i style="width:' + pct + '%"></i></span>' +
+        '<span class="pc">' + p.done + ' of ' + p.total + '</span></span>' +
+      pill +
+    '</button>' +
+    '<div class="dbody">' + srows +
+      '<div class="dacts">' +
+        (canOpen
+          ? '<button class="btn sm" data-act="view">👁  View</button>' +
+            '<button class="btn sm" data-act="save">⬇  Download</button>' +
+            '<button class="btn sm" data-act="mail">✉  Email</button>'
+          : '<span class="note">This document is no longer on the server.</span>') +
+        '<span class="spacer"></span>' +
+        (entry.archived
+          ? '<button class="btn sm ghost" data-act="unarchive">Restore</button>'
+          : '<button class="btn sm ghost" data-act="archive">Archive</button>') +
+        '<button class="btn sm ghost danger" data-act="forget">Forget</button>' +
+      '</div>' +
+    '</div>' +
+  '</div>';
+}
+
+function wireCard(id){
+  const card = document.querySelector('.dcard[data-id="' + id + '"]');
+  if (!card) return;
+  card.addEventListener('click', async e => {
+    const b = e.target.closest('[data-act]');
+    if (!b) return;
+    const act = b.dataset.act;
+
+    if (act === 'toggle'){ DOPEN[id] = !DOPEN[id]; card.classList.toggle('open'); return; }
+    if (act === 'archive' || act === 'unarchive'){
+      patchSent(id, {archived: act === 'archive'});
+      paintDocs();
+      S.toast(act === 'archive' ? 'Archived' : 'Restored');
+      return;
     }
+    if (act === 'forget'){
+      if (!confirm('Remove “' + (sentEntry(id) || {}).title + '” from this list?\n\n' +
+                   'It only disappears from this browser. The document itself stays on the ' +
+                   'server, and anyone holding a link can still use it.')) return;
+      S.store.set('sent', sentList().filter(x => x.id !== id));
+      paintDocs();
+      return;
+    }
+
+    const was = b.textContent;
+    b.textContent = 'Working…'; b.disabled = true;
+    try {
+      const info = await fetchDoc(id);
+      if (act === 'view') openViewer(info);
+      if (act === 'save'){ S.download(info.filename, new Blob([info.bytes], {type: 'application/pdf'})); S.toast('Saved to your downloads'); }
+      if (act === 'mail') emailDoc(info);
+    } catch(err){ S.toast(err.message, 5500); }
+    b.textContent = was; b.disabled = false;
   });
 }
 
-async function downloadSigned(id, pill){
-  const was = pill.textContent;
-  pill.textContent = 'Fetching…';
+/* ---------------- getting the bytes ----------------
+
+   A finished document is served exactly as stored, so what you look at is
+   the same file, byte for byte, that the signers' copies were hashed from.
+   One still in progress has no stored PDF — nobody has produced the final
+   artefact yet — so it is rebuilt here from the original plus whatever has
+   been signed so far, and stamped so it cannot pass for the finished thing.
+
+   sg_review deliberately logs nothing: you looking at your own document is
+   not a signer opening it, and a certificate full of phantom "opened"
+   events would be worthless. */
+async function fetchDoc(id){
+  if (DCACHE[id]) return DCACHE[id];
+
+  let e;
+  try { e = await S.rpc('sg_review', {p_id: id}); }
+  catch(err){
+    // PostgREST answers an unknown function with "Could not find the function".
+    if (/could not find the function|schema cache/i.test(err.message))
+      throw new Error('Your database has not been updated yet. Run supabase/patch-02-review.sql ' +
+                      'in the Supabase SQL editor, then reload this page.');
+    throw err;
+  }
+  if (!e) throw new Error('That document is no longer on the server.');
+
+  let info;
+  if (e.signed){
+    info = {id, title: e.title, draft: false, sha256: e.signedSha256,
+            bytes: S.b64ToBytes(e.signed), env: e,
+            filename: S.safeName(e.title) + ' — signed.pdf'};
+  } else {
+    if (!e.pdf) throw new Error('The original document is missing from the server.');
+    let events = [];
+    try { events = (await S.rpc('sg_events', {p_id: id})) || []; } catch(_){}
+    const doc = Object.assign({}, e.doc, {
+      id: e.id, title: e.title, sender: e.sender, pageCount: e.pageCount,
+      pdfSha256: e.pdfSha256, createdAt: e.createdAt, events
+    });
+    // 'signed' with no stored PDF means the last signer's upload failed.
+    // Rebuilding gives the same document; only the stored copy is missing.
+    const draft = e.status !== 'signed';
+    const bytes = await S.buildSignedPdf(S.b64ToBytes(e.pdf), doc, {draft});
+    info = {id, title: e.title, draft, sha256: null, bytes, env: e,
+            filename: S.safeName(e.title) + (draft ? ' — in progress.pdf' : ' — signed.pdf')};
+  }
+
+  const p = DROW[id]
+    ? progressOf(DROW[id])
+    : progressOf({signers: (e.doc || {}).signers || []}, (e.doc || {}).fields || []);
+  info.done = p.done; info.total = p.total;
+  DCACHE[id] = info;
+  return info;
+}
+
+/* ---------------- the viewer ----------------
+   Reads on screen, in the page, on a phone or a laptop. No download, no
+   share sheet, no third app. */
+function openViewer(info, standalone){
+  const v = document.createElement('div');
+  v.className = 'viewer';
+  v.innerHTML =
+    '<div class="vbar">' +
+      '<div class="vt"><b>' + S.esc(info.title) + '</b>' +
+        '<span id="vsub">' + (info.draft
+          ? S.esc(info.done + ' of ' + info.total + ' signed · not yet complete')
+          : 'Complete · signed by everyone') + '</span></div>' +
+      '<button class="btn" id="vsave">⬇  Download</button>' +
+      '<button class="btn" id="vmail">✉  Email</button>' +
+      (S.TOUCH ? '<button class="btn" id="vshare">Share…</button>' : '') +
+      '<button class="btn ghost" id="vclose">' + (standalone ? 'Close' : '✕  Close') + '</button>' +
+    '</div>' +
+    (info.draft
+      ? '<div class="vnote"><span>⚠</span><span>This is an interim copy. ' +
+        'Signing is not finished, so every page is stamped and the certificate says so. ' +
+        'Do not circulate it as the executed document.</span></div>'
+      : '') +
+    '<div class="vpages" id="vpages"><div class="vload">Rendering…</div></div>';
+  document.body.appendChild(v);
+
+  const blob = () => new Blob([info.bytes], {type: 'application/pdf'});
+  const shut = () => {
+    v.remove();
+    document.removeEventListener('keydown', onEsc);
+    // Dropping the hash is a same-document navigation, so ask for the reload.
+    if (standalone){ location.hash = ''; location.reload(); }
+  };
+  const onEsc = e => { if (e.key === 'Escape') shut(); };
+  document.addEventListener('keydown', onEsc);
+
+  v.querySelector('#vclose').onclick = shut;
+  v.querySelector('#vsave').onclick  = () => {
+    S.download(info.filename, blob());
+    S.toast('Saved to your downloads');
+  };
+  v.querySelector('#vmail').onclick = () => emailDoc(info);
+  const sh = v.querySelector('#vshare');
+  if (sh) sh.onclick = () => S.shareOrDownload(info.filename, blob(), info.title);
+
+  (async () => {
+    const host = v.querySelector('#vpages');
+    try {
+      const pdf = await S.openPdf(info.bytes);
+      const geo = await S.pageGeometry(pdf);
+      host.innerHTML = '';
+      const avail = Math.min(host.clientWidth - 32, 920);
+      for (const p of geo){
+        const cv = document.createElement('canvas');
+        host.appendChild(cv);
+        await S.renderPageTo(p.page, cv, Math.min(avail, p.w * 1.5));
+      }
+      v.querySelector('#vsub').textContent += ' · ' + geo.length +
+        (geo.length === 1 ? ' page' : ' pages');
+    } catch(err){
+      host.innerHTML = '<div class="vload">This document could not be rendered here.<br>' +
+        'Download it and open it in your PDF reader.</div>';
+    }
+  })();
+  return v;
+}
+
+/* ---------------- emailing it ----------------
+   A browser cannot put an attachment into a Gmail compose window — no web
+   page can. So there are two honest routes, and the quick one is first:
+   send a link that opens the document in this app, or save the PDF and
+   attach it yourself. */
+function emailDoc(info){
+  const r  = DROW[info.id];
+  const to = ((r && r.signers) || []).map(s => s.email).filter(Boolean).join(',');
+  const link = appUrl() + '#v=' + info.id;
+  const subject = (info.draft ? 'In progress: ' : 'Signed: ') + info.title;
+  const from = ((info.env && info.env.sender && info.env.sender.name) || '').trim();
+
+  const linkBody =
+    'Hi,\n\n' +
+    (info.draft
+      ? 'Here is “' + info.title + '” as it stands — ' + info.done + ' of ' + info.total +
+        ' signatures are in, and signing is still open. Open this link to read it or ' +
+        'download a copy:\n\n'
+      : 'Here is the signed “' + info.title + '”, complete with its signature certificate. ' +
+        'Open this link to read it or download the PDF:\n\n') +
+    link + '\n\n' +
+    'Thanks,' + (from ? '\n' + from : '');
+
+  const fileBody =
+    'Hi,\n\n' +
+    (info.draft
+      ? 'Attached is “' + info.title + '” as it stands — ' + info.done + ' of ' + info.total +
+        ' signatures are in, and signing is still open.'
+      : 'Attached is the signed “' + info.title + '”, complete with its signature certificate.') +
+    '\n\n[ attach ' + info.filename + ' — it is in your downloads ]\n\n' +
+    'Thanks,' + (from ? '\n' + from : '');
+
+  const compose = (body) => 'https://mail.google.com/mail/?view=cm&fs=1&to=' +
+    encodeURIComponent(to) + '&su=' + encodeURIComponent(subject) +
+    '&body=' + encodeURIComponent(body);
+
+  const m = modal(
+    '<div class="mhead"><div><h2>Email this document</h2>' +
+      '<p>' + S.esc(info.title) + (info.draft ? ' — interim copy' : ' — signed') + '</p></div>' +
+      '<button class="x">×</button></div>' +
+    '<div class="mbody">' +
+      '<button class="btn primary block lg" id="mlink">Send a link  →</button>' +
+      '<p class="note" style="margin:9px 0 18px">Opens Gmail with a link that shows the ' +
+        'document in the browser, on any device, with its own download button. Nothing to ' +
+        'attach. Anyone who has the link can open it, so send it only to people who should ' +
+        'see the document.</p>' +
+      '<button class="btn block lg" id="mfile">Save the PDF, then write the email  →</button>' +
+      '<p class="note" style="margin:9px 0 0">Downloads ' + S.esc(info.filename) +
+        ' and opens Gmail, for you to attach it from your downloads folder.</p>' +
+      (info.draft
+        ? '<div class="note warn" style="margin-top:16px">This copy is not final. Every page ' +
+          'is stamped “in progress” and the certificate names who has not signed yet.</div>'
+        : '') +
+    '</div>' +
+    '<div class="mfoot"><div class="spacer"></div><button class="btn" id="mcancel">Cancel</button></div>');
+
+  m.querySelector('#mlink').onclick = () => {
+    window.open(compose(linkBody), '_blank', 'noopener');
+    m.remove();
+  };
+  m.querySelector('#mfile').onclick = () => {
+    S.download(info.filename, new Blob([info.bytes], {type: 'application/pdf'}));
+    window.open(compose(fileBody), '_blank', 'noopener');
+    m.remove();
+  };
+  m.querySelector('#mcancel').onclick = () => m.remove();
+}
+
+/* Someone opened a #v= link. Show them the document and nothing else: no
+   console, no signing, no way to reach anybody else's envelope. */
+async function renderSharedDoc(id){
+  root.innerHTML = '<div class="start"><div class="startcard">' +
+    '<h1>Signet</h1><p class="sub" id="bootmsg">Fetching the document…</p></div></div>';
+  const warn = S.libWarning();
+  if (warn){ document.getElementById('bootmsg').outerHTML = warn; return; }
   try {
-    const r = await S.rpc('sg_signed', {p_id: id});
-    if (!r || !r.pdf){ S.toast('The signer has not returned a finished PDF yet', 4500); pill.textContent = was; return; }
-    await S.shareOrDownload(S.safeName(r.title) + ' — signed.pdf',
-      new Blob([S.b64ToBytes(r.pdf)], {type: 'application/pdf'}), 'Signed: ' + r.title);
-    pill.textContent = was;
-  } catch(e){ S.toast(e.message, 5000); pill.textContent = was; }
+    openViewer(await fetchDoc(id), true);
+  } catch(err){
+    document.getElementById('bootmsg').outerHTML =
+      '<div class="empty" style="max-width:420px;margin:24px auto;text-align:left;line-height:1.6">' +
+      S.esc(err.message) + '</div>';
+  }
 }
 
 async function loadPdfFile(file){
@@ -2720,6 +3227,12 @@ function bindKeys(){
    document — that single tap is the point of the whole backend. */
 async function boot(){
   const src = location.hash + location.search;
+
+  // A #v= link is read-only: it shows the document and nothing else. Checked
+  // before #s= so a view link can never be mistaken for a signing link.
+  const vm = /[#?&]v=([0-9a-f]{8,64})/i.exec(src);
+  if (vm){ renderSharedDoc(vm[1]); return; }
+
   const m = /[#?&]s=([0-9a-f]{8,64})/i.exec(src);
   if (!m){ renderStart(); return; }
   // Which signer this link belongs to. Links sent before per-signer links
@@ -2801,7 +3314,7 @@ function renderAlreadySigned(e){
 // Pasting a signing link while Signet is already open changes only the hash,
 // which is a same-document navigation — nothing would happen without this.
 window.addEventListener('hashchange', () => {
-  if (/[#&]s=[0-9a-f]{8,64}/i.test(location.hash)) location.reload();
+  if (/[#&][sv]=[0-9a-f]{8,64}/i.test(location.hash)) location.reload();
 });
 
 boot();

@@ -79,8 +79,30 @@ re-running the whole schema:
 
 **To sign something someone sent you**
 
-Tap the link. Tap the highlighted boxes. Press *Finish*. On a phone the signed
-PDF goes to the share sheet; on desktop it downloads.
+Tap the link, then work from the bar at the bottom of the screen: it names the
+field you are on (*Field 2 of 5 · Date*), its big button fills that field, and
+‹ › walk through the rest. The field it is pointing at is ringed on the page.
+Nothing requires hitting a box a few millimetres tall — though tapping the page
+still works, and keeps the bar in step.
+
+*Finish* appears, green and full width, once the last required field is done.
+On a phone the signed PDF goes to the share sheet; on desktop it downloads.
+
+**Signatures**
+
+Draw, type, or photograph one. On a phone *Draw full screen* hands over the
+whole display — turned sideways it gives a strip about the shape of a real
+signature line, which is the difference between a signature and a scribble.
+
+Ticking *Remember on this device* stores it locally. After that it goes into
+the first signature field in one tap, and the field carries a ✎: tapping it
+reopens the chooser with that signature on a **Current** tab, so swapping it —
+or forgetting it entirely — is one tap away. Nothing is ever applied that you
+cannot change.
+
+The remembered signature never fills an *Initials* field, and drawing a fresh
+one mid-document is used for the rest of that document whether or not you
+asked to remember it.
 
 **To follow and share a document**
 

@@ -172,6 +172,20 @@ a{color:var(--accent)}
 @keyframes pulse{0%,100%{box-shadow:0 0 0 0 color-mix(in srgb,var(--fc) 45%,transparent)}50%{box-shadow:0 0 0 7px transparent}}
 .fld.other{opacity:.32;pointer-events:none;filter:grayscale(.6)}
 .fld.readonly{cursor:default}
+/* The one the bottom bar is pointing at. Its label shows without hover,
+   which a touchscreen cannot do. */
+.fld.cur{
+  animation:none;z-index:6;
+  box-shadow:0 0 0 3px var(--panel),0 0 0 6px color-mix(in srgb,var(--fc) 70%,transparent)
+}
+.fld.cur .tag{opacity:1}
+/* A filled field of yours is never a one-way door: this says so. */
+.fld.mine.filled .edit{
+  position:absolute;right:-8px;top:-8px;width:19px;height:19px;border-radius:99px;
+  background:var(--fc,var(--accent));color:#fff;display:grid;place-items:center;font-size:10px;
+  border:2px solid var(--panel);pointer-events:none;line-height:1
+}
+.fld.mine{cursor:pointer}
 
 /* ---------- palette ---------- */
 .tools{display:grid;grid-template-columns:1fr 1fr;gap:7px}
@@ -311,9 +325,15 @@ textarea.inp{resize:vertical;min-height:64px;line-height:1.5}
 .fontpick.on{border-color:var(--accent);background:var(--accent-soft);box-shadow:0 0 0 2px var(--accent-soft)}
 .preview{
   height:98px;border:1px solid var(--line);border-radius:11px;background:#fff;display:grid;place-items:center;
-  margin-top:11px;color:#111;overflow:hidden;padding:8px
+  margin-top:11px;color:#111;overflow:hidden;padding:8px;position:relative
 }
-.preview img{max-width:100%;max-height:100%;object-fit:contain}
+/* max-height:100% does not resolve against an auto-sized grid row, so a tall
+   signature overflowed the box and was cropped. Absolute positioning against
+   a definite height makes the percentages mean something. */
+.preview img,.savedsig img{
+  position:absolute;inset:9px;margin:auto;width:auto;height:auto;
+  max-width:calc(100% - 18px);max-height:calc(100% - 18px);object-fit:contain
+}
 .note{font-size:12px;color:var(--ink-3);line-height:1.55}
 .note.warn{
   color:var(--warn);background:color-mix(in srgb,var(--warn) 11%,transparent);padding:10px 12px;
@@ -348,6 +368,46 @@ textarea.inp{resize:vertical;min-height:64px;line-height:1.5}
 .bar i{display:block;height:100%;background:var(--ok);border-radius:99px;transition:width .25s}
 .prog .lbl{font-size:13px;font-weight:600;white-space:nowrap}
 .prog .lbl small{display:block;font-weight:450;color:var(--ink-3);font-size:11.5px}
+
+/* The stepper. On a phone the fields themselves are a few millimetres tall,
+   so the bar — not the page — is how you move through them and fill them. */
+.sbar .nav{display:flex;align-items:center;gap:8px;flex:0 0 auto;min-width:0}
+.navbtn{
+  width:42px;height:42px;flex:0 0 42px;border-radius:11px;border:1px solid var(--line);
+  background:var(--panel);display:grid;place-items:center;font-size:19px;line-height:1;
+  color:var(--ink-2);padding:0
+}
+.navbtn:hover{background:var(--panel-2);color:var(--ink)}
+.sbar .act{min-width:176px;justify-content:center}
+.sbar .finish{white-space:nowrap}
+
+/* ---------- full-screen signing pad ----------
+   A signature drawn in a 170px box with a fingertip looks like a scribble.
+   This gives the whole screen, and reads best with the phone turned. */
+.padfull{position:fixed;inset:0;z-index:300;background:#fff;display:flex;flex-direction:column}
+.padfull canvas{flex:1;width:100%;min-height:0;touch-action:none;display:block;cursor:crosshair}
+.padfull .pfhint{
+  position:absolute;left:0;right:0;top:16px;text-align:center;color:#a8b2bf;font-size:13px;
+  pointer-events:none;padding:0 20px;line-height:1.5
+}
+.padfull .pfline{
+  position:absolute;left:8%;right:8%;bottom:104px;border-bottom:1px dashed #ccd3db;pointer-events:none
+}
+.padfull .pfx{
+  position:absolute;left:8%;bottom:107px;color:#ccd3db;font-size:15px;font-weight:700;pointer-events:none
+}
+.padfull .pfbar{
+  display:flex;gap:9px;align-items:center;padding:11px 14px;border-top:1px solid #e3e7ec;
+  background:#fff;flex:0 0 auto
+}
+.padfull .pfbar .btn{background:#fff;border-color:#dde3ea;color:#1a2230}
+.padfull .pfbar .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+
+/* The signature this device already holds, shown before anything else. */
+.savedsig{
+  border:1px solid var(--line);border-radius:12px;background:#fff;padding:12px;
+  display:grid;place-items:center;height:150px;overflow:hidden;position:relative
+}
 .sheader{
   background:var(--panel);border-bottom:1px solid var(--line);padding:14px 20px;display:flex;
   align-items:center;gap:14px;flex-wrap:wrap
@@ -445,11 +505,11 @@ textarea.inp{resize:vertical;min-height:64px;line-height:1.5}
 .dtop .tt span{font-size:11.5px;color:var(--ink-3)}
 .dtop .chev{color:var(--ink-3);font-size:10px;transition:.15s;flex:0 0 auto}
 .dcard.open .dtop .chev{transform:rotate(90deg)}
-.prog{display:flex;align-items:center;gap:9px;flex:0 0 150px}
-.prog .bar{flex:1;height:5px;border-radius:99px;background:var(--line);overflow:hidden}
-.prog .bar i{display:block;height:100%;width:0;background:var(--accent);border-radius:99px;transition:width .35s}
-.dcard.done .prog .bar i{background:var(--ok)}
-.prog .pc{font-size:11px;font-weight:650;color:var(--ink-3);white-space:nowrap}
+.dprog{display:flex;align-items:center;gap:9px;flex:0 0 150px}
+.dprog .bar{flex:1;height:5px;border-radius:99px;background:var(--line);overflow:hidden}
+.dprog .bar i{display:block;height:100%;width:0;background:var(--accent);border-radius:99px;transition:width .35s}
+.dcard.done .dprog .bar i{background:var(--ok)}
+.dprog .pc{font-size:11px;font-weight:650;color:var(--ink-3);white-space:nowrap}
 .dbody{border-top:1px solid var(--line-2);padding:12px 14px;display:none}
 .dcard.open .dbody{display:block}
 .srow{display:flex;align-items:center;gap:9px;padding:5px 0;font-size:12.5px;min-width:0}
@@ -528,10 +588,30 @@ textarea.inp{resize:vertical;min-height:64px;line-height:1.5}
   .drop .big{font-size:30px;margin-bottom:8px}
   .flow{margin-top:22px}
 
-  .sbar{padding:10px 12px;flex-wrap:wrap;gap:10px}
-  .sbar .btn{flex:1 1 100%;justify-content:center}
-  .sheader{padding:11px 13px;gap:9px}
+  /* Two rows: progress on top, then ‹ action › . Finish takes its own row
+     once it is live, so it can never be hit by accident while filling. */
+  .sbar{padding:9px 12px 10px;flex-wrap:wrap;gap:9px;row-gap:10px}
+  .sbar .prog{flex:1 1 100%;order:-1;gap:10px}
+  .sbar .prog .lbl{font-size:12.5px}
+  .sbar .bar{max-width:none}
+  .sbar .nav{flex:1 1 100%;gap:7px}
+  .sbar .act{flex:1;min-width:0;padding:12px 10px;font-size:14px}
+  .sbar .finish{flex:1 1 100%;justify-content:center}
+  /* A dead Finish button costs a whole row of a phone screen. It appears,
+     green and full width, the moment the last field is done. */
+  .sbar .finish:disabled{display:none}
+  .jump{bottom:112px}
+
+  .sheader{padding:9px 12px;gap:8px}
+  .sheader .ti{font-size:14px}
+  .sheader .fr{font-size:11.5px;line-height:1.35}
   .msgbox{margin:0 12px 16px}
+
+  /* Room to actually sign, and previews that do not push the buttons off. */
+  .pad{height:min(44vh,300px)}
+  .preview{height:84px}
+  .fontpick{padding:8px 15px;font-size:20px;flex:1}
+  .tab{padding:9px 6px}
 
   /* A phone has no room for the progress bar beside the title — it drops
      to its own line under it, and the action buttons share the width. */
@@ -540,7 +620,7 @@ textarea.inp{resize:vertical;min-height:64px;line-height:1.5}
   .dfilters button{flex:1}
   .dtop{flex-wrap:wrap;row-gap:9px}
   .dtop .tt{flex:1 1 60%}
-  .prog{flex:1 1 100%;order:5}
+  .dprog{flex:1 1 100%;order:5}
   .dacts .btn{flex:1 1 auto;justify-content:center}
   .srow .nm{max-width:none;flex:1}
   .srow .em{display:none}
@@ -1183,7 +1263,8 @@ async function buildSignedPdf(pdfBytes, doc, opts){
 }
 
 /* ---------------- signature capture ---------------- */
-function makePad(canvas){
+function makePad(canvas, opts){
+  const LW = (opts && opts.lineWidth) || 2.6;
   const g = canvas.getContext('2d');
   let drawing = false, last = null, dirty = false;
   let bounds = null;
@@ -1194,7 +1275,7 @@ function makePad(canvas){
     canvas.width = Math.round(r.width * dpr);
     canvas.height = Math.round(r.height * dpr);
     g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    g.lineWidth = 2.6; g.lineCap = 'round'; g.lineJoin = 'round';
+    g.lineWidth = LW; g.lineCap = 'round'; g.lineJoin = 'round';
     g.strokeStyle = '#101820';
   }
   function pt(e){
@@ -1322,6 +1403,218 @@ async function cleanUpload(file, remove){
   } finally { URL.revokeObjectURL(url); }
 }
 
+/* ---------------- shared modals ----------------
+   The console and the signer used to carry their own copies of all of this.
+   One implementation means a fix to the signing experience — which happens on
+   a phone far more often than on a laptop — lands in both at once. */
+function modal(html, wide){
+  const scrim = document.createElement('div');
+  scrim.className = 'scrim';
+  scrim.innerHTML = '<div class="modal' + (wide ? ' wide' : '') + '">' + html + '</div>';
+  document.body.appendChild(scrim);
+  scrim.addEventListener('mousedown', e => { if (e.target === scrim) scrim.remove(); });
+  const esc = e => { if (e.key === 'Escape'){ scrim.remove(); document.removeEventListener('keydown', esc); } };
+  document.addEventListener('keydown', esc);
+  const x = scrim.querySelector('.x');
+  if (x) x.onclick = () => scrim.remove();
+  return scrim;
+}
+
+function openPrompt(label, seed, cb){
+  const m = modal(
+    '<div class="mhead"><div><h2>' + esc(label) + '</h2></div><button class="x">×</button></div>' +
+    '<div class="mbody"><input class="inp" id="pv" value="' + esc(seed) + '"></div>' +
+    '<div class="mfoot"><div class="spacer"></div><button class="btn" id="pc">Cancel</button>' +
+    '<button class="btn primary" id="po">Apply</button></div>');
+  const inp = m.querySelector('#pv');
+  inp.focus(); inp.select();
+  const ok = () => { const v = inp.value.trim(); m.remove(); if (v) cb(v); };
+  m.querySelector('#po').onclick = ok;
+  m.querySelector('#pc').onclick = () => m.remove();
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') ok(); });
+}
+
+/* A signature drawn with a fingertip in a 170px box comes out a scribble.
+   This hands over the whole screen; turned sideways a phone gives a strip
+   about the shape of a real signature line. */
+function openBigPad(onDone){
+  const o = document.createElement('div');
+  o.className = 'padfull';
+  o.innerHTML =
+    '<div class="pfhint">Sign anywhere below' +
+      (TOUCH ? ' — turn your phone sideways for more room' : '') + '</div>' +
+    '<canvas id="bigpad"></canvas>' +
+    '<div class="pfline"></div><div class="pfx">✕</div>' +
+    '<div class="pfbar">' +
+      '<button class="btn" id="bclr">Clear</button>' +
+      '<div class="spacer"></div>' +
+      '<button class="btn" id="bx">Cancel</button>' +
+      '<button class="btn primary" id="bok">Use this signature</button>' +
+    '</div>';
+  document.body.appendChild(o);
+
+  const pad = makePad(o.querySelector('#bigpad'), {lineWidth: 3.4});
+  setTimeout(() => pad.resize(), 40);
+
+  // Rotating the phone resizes the canvas, which clears it — so only follow a
+  // rotation while nothing has been drawn.
+  const onRot = () => { if (pad.isEmpty()) setTimeout(() => pad.resize(), 180); };
+  window.addEventListener('resize', onRot);
+  const shut = () => { window.removeEventListener('resize', onRot); o.remove(); };
+
+  o.querySelector('#bclr').onclick = () => pad.clear();
+  o.querySelector('#bx').onclick   = shut;
+  o.querySelector('#bok').onclick  = () => {
+    const url = pad.toDataURL();
+    if (!url){ toast('Draw your signature first'); return; }
+    shut(); onDone(url);
+  };
+  return o;
+}
+
+/* The signature editor.
+     kind      'signature' | 'initials'
+     saved     the signature to offer as-is, if there is one. It becomes the
+               first tab, so what you are about to use is shown before
+               anything else and swapping it is one tap away.
+     seedName  name to seed the Type tab with
+     onForget  optional; clears the caller's stored signature
+     onApply   (dataUrl, remember) */
+function openSignature(o){
+  const kind = o.kind || 'signature';
+  const isInit = kind === 'initials';
+  const saved = isInit ? null : (o.saved || null);
+  const nm = String(o.seedName || '');
+  const seed = isInit
+    ? nm.split(/\s+/).map(w => w[0] || '').join('').slice(0, 4).toUpperCase()
+    : nm;
+
+  const m = modal(
+    '<div class="mhead"><div><h2>' + (isInit ? 'Your initials' : 'Your signature') + '</h2>' +
+      '<p>' + (saved ? 'This is the one on this device. Draw, type or upload to change it.'
+                     : 'Draw it, type it, or upload a photo. It stays on this device.') + '</p></div>' +
+      '<button class="x">×</button></div>' +
+    '<div class="mbody">' +
+      '<div class="tabs">' +
+        (saved ? '<button class="tab on" data-t="saved">Current</button>' : '') +
+        '<button class="tab' + (saved ? '' : ' on') + '" data-t="draw">Draw</button>' +
+        '<button class="tab" data-t="type">Type</button>' +
+        '<button class="tab" data-t="upload">Upload</button>' +
+      '</div>' +
+      (saved
+        ? '<div data-p="saved">' +
+            '<div class="savedsig"><img src="' + esc(saved) + '" alt="Your signature"></div>' +
+            (o.onForget ? '<button class="btn ghost danger sm" id="forget" style="margin-top:10px">' +
+                          'Forget this signature on this device</button>' : '') +
+          '</div>'
+        : '') +
+      '<div data-p="draw"' + (saved ? ' class="hidden"' : '') + '>' +
+        '<div class="padwrap"><canvas class="pad" id="pad"></canvas>' +
+          '<div class="base"></div><div class="xmark">✕</div></div>' +
+        '<div style="display:flex;gap:8px;margin-top:9px">' +
+          '<button class="btn ghost" id="clr">Clear</button>' +
+          '<div class="spacer"></div>' +
+          '<button class="btn" id="big">⤢  Draw full screen</button>' +
+        '</div>' +
+      '</div>' +
+      '<div data-p="type" class="hidden">' +
+        '<input class="inp" id="tv" placeholder="Type your name" value="' + esc(seed) + '">' +
+        '<div class="fonts" id="fonts"></div>' +
+        '<div class="preview" id="tprev"></div>' +
+      '</div>' +
+      '<div data-p="upload" class="hidden">' +
+        '<input type="file" accept="image/*" class="inp" id="uf">' +
+        '<label class="chk" style="margin-top:11px"><input type="checkbox" id="ub" checked>' +
+          'Remove the paper background</label>' +
+        '<div class="preview" id="uprev"><span class="note">Photograph your signature on white paper</span></div>' +
+      '</div>' +
+    '</div>' +
+    '<div class="mfoot">' +
+      (isInit ? '' : '<label class="chk" id="remwrap"><input type="checkbox" id="rem" checked>' +
+                     'Remember on this device</label>') +
+      '<div class="spacer"></div><button class="btn" id="cancel">Cancel</button>' +
+      '<button class="btn primary" id="apply">' + (saved ? 'Use this' : 'Apply') + '</button></div>', true);
+
+  const pad = makePad(m.querySelector('#pad'));
+  let tab = saved ? 'saved' : 'draw', typed = null, uploaded = null;
+
+  const remwrap = m.querySelector('#remwrap');
+  const syncFoot = () => {
+    // Nothing to remember on the Current tab — it is already remembered.
+    if (remwrap) remwrap.classList.toggle('hidden', tab === 'saved');
+    m.querySelector('#apply').textContent = tab === 'saved' ? 'Use this' : 'Apply';
+  };
+  syncFoot();
+
+  m.querySelectorAll('.tab').forEach(b => b.onclick = () => {
+    tab = b.dataset.t;
+    m.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === b));
+    m.querySelectorAll('[data-p]').forEach(p => p.classList.toggle('hidden', p.dataset.p !== tab));
+    if (tab === 'draw') pad.resize();
+    if (tab === 'type') renderTyped();
+    syncFoot();
+  });
+  m.querySelector('#clr').onclick = () => pad.clear();
+
+  const FONTS = ['"Dancing Script",cursive', '"Great Vibes",cursive', '"Caveat",cursive',
+                 '"Brush Script MT","Segoe Script",cursive'];
+  let fi = 0;
+  const fw = m.querySelector('#fonts');
+  FONTS.forEach((f, i) => {
+    const b = document.createElement('button');
+    b.className = 'fontpick' + (i === 0 ? ' on' : '');
+    b.style.fontFamily = f; b.textContent = 'Abc';
+    b.onclick = () => {
+      fi = i;
+      fw.querySelectorAll('.fontpick').forEach((x, j) => x.classList.toggle('on', j === i));
+      renderTyped();
+    };
+    fw.appendChild(b);
+  });
+  function renderTyped(){
+    typed = typedSignature(m.querySelector('#tv').value, FONTS[fi]);
+    m.querySelector('#tprev').innerHTML = typed ? '<img src="' + typed + '" alt="">' :
+      '<span class="note">Type your name above</span>';
+  }
+  m.querySelector('#tv').addEventListener('input', renderTyped);
+
+  const uf = m.querySelector('#uf'), ub = m.querySelector('#ub');
+  async function doUpload(){
+    if (!uf.files || !uf.files[0]) return;
+    uploaded = await cleanUpload(uf.files[0], ub.checked);
+    m.querySelector('#uprev').innerHTML = '<img src="' + uploaded + '" alt="">';
+  }
+  uf.onchange = doUpload; ub.onchange = doUpload;
+
+  const remembered = () => { const r = m.querySelector('#rem'); return r ? r.checked : false; };
+  const give = url => { m.remove(); o.onApply(url, remembered()); };
+
+  m.querySelector('#big').onclick = () => openBigPad(give);
+
+  const fg = m.querySelector('#forget');
+  if (fg) fg.onclick = () => {
+    o.onForget();
+    m.remove();
+    toast('Forgotten — draw a new one');
+    openSignature(Object.assign({}, o, {saved: null}));
+  };
+
+  m.querySelector('#cancel').onclick = () => m.remove();
+  m.querySelector('#apply').onclick = () => {
+    const out = tab === 'saved' ? saved
+              : tab === 'draw'  ? pad.toDataURL()
+              : tab === 'type'  ? typed
+              : uploaded;
+    if (!out){
+      toast(tab === 'draw' ? 'Draw your signature first' : 'Nothing to apply yet');
+      return;
+    }
+    give(out);
+  };
+  setTimeout(() => pad.resize(), 30);
+  return m;
+}
+
 /* ---------------- local remembered signature ---------------- */
 const store = {
   get(k, d){ try { const v = localStorage.getItem('signet.' + k); return v == null ? d : JSON.parse(v); }
@@ -1334,7 +1627,8 @@ return {TYPES, COLORS, MAX_SIGNERS, PDFJS_WORKER, TEXT_FONT, uid, esc, clamp, fm
         bytesToB64, b64ToBytes, download, safeName, toast, loadImg, canvasPng,
         openPdf, pageGeometry, renderPageTo, fieldPng, auditPages, anchorFor, hasValue, libWarning,
         TOUCH, shareOrDownload, canShareFile, rpc, sha256Hex, fmtHash, readableAgent, listNames,
-        buildSignedPdf, makePad, typedSignature, cleanUpload, store};
+        buildSignedPdf, makePad, typedSignature, cleanUpload, store,
+        modal, openPrompt, openSignature, openBigPad};
 })();
 </script>
 
@@ -1395,9 +1689,19 @@ async function boot(){
     return;
   }
   await renderPages();
+  // Start the stepper on the first thing that needs doing, so the bar's big
+  // button is already pointed at it before the signer touches anything.
+  const first = mine().find(f => !S.hasValue(f)) || mine()[0];
+  if (first) curId = first.id;
+  paintFields();
   drawBar();
-  const first = mine().find(f => !S.hasValue(f));
   if (first) setTimeout(() => scrollToField(first.id), 420);
+  // Re-rendering on rotation keeps the page sharp and the fields in place.
+  let rt;
+  window.addEventListener('resize', () => {
+    clearTimeout(rt);
+    rt = setTimeout(async () => { await renderPages(); drawBar(); }, 260);
+  });
 }
 
 let renderGen = 0;
@@ -1410,7 +1714,10 @@ async function renderPages(){
     m.innerHTML = '<b>Message from ' + S.esc(DOC.sender.name || 'sender') + '</b>' + S.esc(DOC.message);
     pagesEl.appendChild(m);
   }
-  const avail = Math.min(stage.clientWidth - 56, 860);
+  // A phone has no gutters to spare — 56px of margin there is a tenth of the
+  // screen, and it comes straight off the size of every field you must hit.
+  const narrow = stage.clientWidth < 620;
+  const avail = Math.min(stage.clientWidth - (narrow ? 16 : 56), 860);
   for (const p of geo){
     if (gen !== renderGen) return;          // a newer render superseded this one
     const wrap = document.createElement('div');
@@ -1439,16 +1746,22 @@ function paintFields(){
     const isMine = f.signer === me.id;
     const filled = S.hasValue(f);
     const signer = DOC.signers.find(s => s.id === f.signer) || {};
-    el.className = 'fld ' + (isMine ? (filled ? 'filled' : 'todo') : 'other readonly') +
-                   (f.required && isMine ? ' req' : '');
+    el.className = 'fld ' +
+      (isMine ? 'mine ' + (filled ? 'filled' : 'todo') : 'other readonly') +
+      (f.required && isMine ? ' req' : '') +
+      (isMine && !finished && f.id === curId ? ' cur' : '');
     el.style.cssText = 'left:' + (f.x*100) + '%;top:' + (f.y*100) + '%;width:' + (f.w*100) +
                        '%;height:' + (f.h*100) + '%;--fc:' + (signer.color || '#4f46e5');
     el.dataset.id = f.id;
-    if (filled) el.innerHTML = valueHtml(f);
-    else el.innerHTML = '<span class="cap">' + S.esc(S.TYPES[f.type].label) +
-                        (f.required ? ' *' : '') + '</span>' +
-                        (isMine ? '<span class="tag">Click to ' +
-                          (f.type === 'signature' ? 'sign' : 'fill') + '</span>' : '');
+    if (filled){
+      el.innerHTML = valueHtml(f) +
+        (isMine && !finished ? '<span class="edit">✎</span><span class="tag">Tap to change</span>' : '');
+    } else {
+      el.innerHTML = '<span class="cap">' + S.esc(S.TYPES[f.type].label) +
+                     (f.required ? ' *' : '') + '</span>' +
+                     (isMine ? '<span class="tag">Tap to ' +
+                       (f.type === 'signature' ? 'sign' : 'fill') + '</span>' : '');
+    }
     if (isMine && !finished) el.addEventListener('click', () => fillField(f));
     layer.appendChild(el);
   }
@@ -1462,25 +1775,96 @@ function valueHtml(f){
   return '<span class="val"><span style="font-size:min(100%,1em)">' + S.esc(f.value) + '</span></span>';
 }
 
+/* scrollIntoView({block:'center'}) puts the field behind the bottom bar on a
+   phone, where that bar is two rows tall. Place it in the upper third of what
+   is actually visible instead. */
 function scrollToField(id){
   const el = document.querySelector('.fld[data-id="' + id + '"]');
   if (!el) return;
-  el.scrollIntoView({behavior: 'smooth', block: 'center'});
+  const bar = document.getElementById('sbar');
+  const barH = (bar && !bar.classList.contains('hidden')) ? bar.offsetHeight : 0;
+  const visible = stage.clientHeight - barH;
+  const top = el.getBoundingClientRect().top - stage.getBoundingClientRect().top + stage.scrollTop;
+  stage.scrollTo({top: Math.max(0, top - visible * 0.34), behavior: 'smooth'});
+}
+
+/* ---------------- the field you are on ----------------
+   On a phone a signature box is a few millimetres tall. Hunting for the next
+   one and hitting it is the worst part of signing on a touchscreen, so the
+   bottom bar drives it: ‹ and › walk the fields, and the big button fills
+   whichever one you are on. Tapping the page still works, and keeps in step. */
+let curId = null;
+
+const myFields = () => mine();
+function curField(){
+  const list = myFields();
+  return list.find(f => f.id === curId) ||
+         list.find(f => !S.hasValue(f)) ||
+         list[0] || null;
+}
+function setCur(id, scroll){
+  curId = id;
+  paintFields(); drawBar();
+  if (scroll) scrollToField(id);
+}
+function step(dir){
+  const list = myFields();
+  if (!list.length) return;
+  const i = Math.max(0, list.indexOf(curField()));
+  setCur(list[(i + dir + list.length) % list.length].id, true);
+}
+function next(from){
+  const list = myFields();
+  const i = list.indexOf(from);
+  const nxt = list.slice(i + 1).find(x => !S.hasValue(x)) || list.find(x => !S.hasValue(x));
+  setTimeout(() => setCur(nxt ? nxt.id : from.id, !!nxt), 220);
 }
 
 /* ---------------- filling ---------------- */
+/* What this signer has chosen during this visit. It takes priority over the
+   remembered one, so drawing a fresh signature on field 1 is used for field 2
+   even when "remember on this device" was left unticked. */
+let session = null;
+let hinted  = false;
+
 function fillField(f){
   if (finished) return;
+  curId = f.id;
+
   if (f.type === 'check'){ f.value = !f.value; paintFields(); drawBar(); return; }
+
   if (f.type === 'signature' || f.type === 'initials'){
-    if (adopted && f.type === 'signature'){ f.value = adopted; paintFields(); drawBar(); next(f); return; }
-    openSignature(f.type, (dataUrl, remember) => {
-      f.value = dataUrl;
-      if (remember && f.type === 'signature'){ adopted = dataUrl; S.store.set('sig', dataUrl); }
-      paintFields(); drawBar(); next(f);
+    const have = f.type === 'signature' ? (session || adopted) : null;
+    // A signature we already hold goes straight in the first time, so the
+    // common case is still one tap. The field then carries a ✎ and tapping it
+    // reopens the chooser — it is never a one-way door.
+    if (have && !S.hasValue(f)){
+      f.value = have;
+      paintFields(); drawBar();
+      if (!hinted){
+        hinted = true;
+        S.toast('Signature applied — tap it if you want a different one', 4500);
+      }
+      next(f);
+      return;
+    }
+    S.openSignature({
+      kind: f.type,
+      seedName: me.name || '',
+      saved: f.type === 'signature' ? (f.value || session || adopted) : null,
+      onForget: () => { adopted = null; session = null; S.store.del('sig'); },
+      onApply: (dataUrl, remember) => {
+        f.value = dataUrl;
+        if (f.type === 'signature'){
+          session = dataUrl;
+          if (remember){ adopted = dataUrl; S.store.set('sig', dataUrl); }
+        }
+        paintFields(); drawBar(); next(f);
+      }
     });
     return;
   }
+
   const seed = f.value || (f.type === 'date' ? S.fmtDate() :
                            f.type === 'name' ? (me.name || '') :
                            f.type === 'email' ? (me.email || '') : '');
@@ -1489,149 +1873,65 @@ function fillField(f){
   });
 }
 
-function next(from){
-  const list = mine();
-  const i = list.indexOf(from);
-  const nxt = list.slice(i + 1).find(x => !S.hasValue(x)) || list.find(x => !S.hasValue(x));
-  if (nxt) setTimeout(() => scrollToField(nxt.id), 260);
-}
-
 /* ---------------- bottom bar ---------------- */
 function drawBar(){
   const bar = document.getElementById('sbar');
-  if (finished){ bar.classList.add('hidden'); return; }
+  if (finished){ bar.classList.add('hidden'); stage.style.paddingBottom = ''; return; }
   bar.classList.remove('hidden');
+
+  const list  = myFields();
   const total = required().length, done = doneCount();
-  const pct = total ? Math.round(done / total * 100) : 100;
+  const pct   = total ? Math.round(done / total * 100) : 100;
+  const f     = curField();
+  const label = f ? S.TYPES[f.type].label : '';
+  const ready = allDone();
+
+  let verb = '';
+  if (f){
+    if (S.hasValue(f)) verb = f.type === 'signature' || f.type === 'initials'
+      ? 'Change signature' : 'Change ' + label.toLowerCase();
+    else verb = f.type === 'signature' ? '✍  Tap to sign'
+              : f.type === 'initials'  ? 'Add initials'
+              : f.type === 'check'     ? 'Tick this box'
+              : 'Fill ' + label.toLowerCase();
+  }
+
   bar.innerHTML =
     '<div class="prog">' +
-      '<div class="lbl">' + done + ' of ' + total + ' required<small>' +
-        (allDone() ? 'All set — you can finish' : 'Click each highlighted box') + '</small></div>' +
+      '<div class="lbl">' + done + ' of ' + total + ' done<small>' +
+        (ready ? 'All set — you can finish now'
+               : f ? 'Field ' + (list.indexOf(f) + 1) + ' of ' + list.length + ' · ' + S.esc(label)
+                   : 'Nothing to fill') +
+      '</small></div>' +
       '<div class="bar"><i style="width:' + pct + '%"></i></div>' +
     '</div>' +
-    (allDone() ? '' : '<button class="btn" id="goto">Next field</button>') +
-    '<button class="btn primary lg" id="finish"' + (allDone() ? '' : ' disabled') +
-      '>Finish &amp; download signed PDF</button>';
-  const g = document.getElementById('goto');
-  if (g) g.onclick = () => { const n = mine().find(f => !S.hasValue(f)); if (n) scrollToField(n.id); };
+    (f ? '<div class="nav">' +
+           (list.length > 1 ? '<button class="navbtn" id="prev" title="Previous field">‹</button>' : '') +
+           // Once Finish is live it is the only blue button: two competing
+           // calls to action is how people press the wrong one.
+           '<button class="btn ' + (!ready && !S.hasValue(f) ? 'primary ' : '') + 'act" id="act">' +
+             S.esc(verb) + '</button>' +
+           (list.length > 1 ? '<button class="navbtn" id="nextf" title="Next field">›</button>' : '') +
+         '</div>'
+       : '') +
+    '<button class="btn ' + (ready ? 'primary ' : '') + 'lg finish" id="finish"' +
+      (ready ? '' : ' disabled') + '>' + (ready ? '✓  Finish &amp; sign' : 'Finish') + '</button>';
+
+  const p = document.getElementById('prev'), n = document.getElementById('nextf'),
+        a = document.getElementById('act');
+  if (p) p.onclick = () => step(-1);
+  if (n) n.onclick = () => step(1);
+  if (a) a.onclick = () => { const c = curField(); if (c){ scrollToField(c.id); fillField(c); } };
   document.getElementById('finish').onclick = confirmFinish;
+
+  // The bar is two rows tall on a phone; the page must be able to scroll clear.
+  stage.style.paddingBottom = (bar.offsetHeight + 26) + 'px';
 }
 
-/* ---------------- modals ---------------- */
-function modal(html, wide){
-  const scrim = document.createElement('div');
-  scrim.className = 'scrim';
-  scrim.innerHTML = '<div class="modal' + (wide ? ' wide' : '') + '">' + html + '</div>';
-  document.body.appendChild(scrim);
-  scrim.addEventListener('mousedown', e => { if (e.target === scrim) scrim.remove(); });
-  const esc = e => { if (e.key === 'Escape'){ scrim.remove(); document.removeEventListener('keydown', esc); } };
-  document.addEventListener('keydown', esc);
-  const x = scrim.querySelector('.x');
-  if (x) x.onclick = () => scrim.remove();
-  return scrim;
-}
-
-function openPrompt(label, seed, cb){
-  const m = modal(
-    '<div class="mhead"><div><h2>' + S.esc(label) + '</h2></div><button class="x">×</button></div>' +
-    '<div class="mbody"><input class="inp" id="pv" value="' + S.esc(seed) + '"></div>' +
-    '<div class="mfoot"><div class="spacer"></div><button class="btn" id="pc">Cancel</button>' +
-    '<button class="btn primary" id="po">Apply</button></div>');
-  const inp = m.querySelector('#pv');
-  inp.focus(); inp.select();
-  const ok = () => { const v = inp.value.trim(); m.remove(); if (v) cb(v); };
-  m.querySelector('#po').onclick = ok;
-  m.querySelector('#pc').onclick = () => m.remove();
-  inp.addEventListener('keydown', e => { if (e.key === 'Enter') ok(); });
-}
-
-function openSignature(kind, cb){
-  const isInit = kind === 'initials';
-  const seed = isInit
-    ? (me.name || '').split(/\s+/).map(w => w[0] || '').join('').slice(0, 4).toUpperCase()
-    : (me.name || '');
-  const m = modal(
-    '<div class="mhead"><div><h2>' + (isInit ? 'Your initials' : 'Your signature') + '</h2>' +
-      '<p>Draw it, type it, or upload a photo. It stays on this device.</p></div>' +
-      '<button class="x">×</button></div>' +
-    '<div class="mbody">' +
-      '<div class="tabs"><button class="tab on" data-t="draw">Draw</button>' +
-        '<button class="tab" data-t="type">Type</button>' +
-        '<button class="tab" data-t="upload">Upload</button></div>' +
-      '<div data-p="draw">' +
-        '<div class="padwrap"><canvas class="pad" id="pad"></canvas>' +
-          '<div class="base"></div><div class="xmark">✕</div></div>' +
-        '<div style="display:flex;margin-top:9px"><button class="btn ghost" id="clr">Clear</button></div>' +
-      '</div>' +
-      '<div data-p="type" class="hidden">' +
-        '<input class="inp" id="tv" placeholder="Type your name" value="' + S.esc(seed) + '">' +
-        '<div class="fonts" id="fonts"></div>' +
-        '<div class="preview" id="tprev"></div>' +
-      '</div>' +
-      '<div data-p="upload" class="hidden">' +
-        '<input type="file" accept="image/*" class="inp" id="uf">' +
-        '<label class="chk" style="margin-top:11px"><input type="checkbox" id="ub" checked>' +
-          'Remove the paper background</label>' +
-        '<div class="preview" id="uprev"><span class="note">Photograph your signature on white paper</span></div>' +
-      '</div>' +
-    '</div>' +
-    '<div class="mfoot">' +
-      (isInit ? '' : '<label class="chk"><input type="checkbox" id="rem" checked>Remember on this device</label>') +
-      '<div class="spacer"></div><button class="btn" id="cancel">Cancel</button>' +
-      '<button class="btn primary" id="apply">Apply</button></div>', true);
-
-  const pad = S.makePad(m.querySelector('#pad'));
-  let tab = 'draw', typed = null, uploaded = null;
-
-  m.querySelectorAll('.tab').forEach(b => b.onclick = () => {
-    tab = b.dataset.t;
-    m.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === b));
-    m.querySelectorAll('[data-p]').forEach(p => p.classList.toggle('hidden', p.dataset.p !== tab));
-    if (tab === 'draw') pad.resize();
-    if (tab === 'type') renderTyped();
-  });
-  m.querySelector('#clr').onclick = () => pad.clear();
-
-  const FONTS = ['"Dancing Script",cursive', '"Great Vibes",cursive', '"Caveat",cursive',
-                 '"Brush Script MT","Segoe Script",cursive'];
-  let fi = 0;
-  const fw = m.querySelector('#fonts');
-  FONTS.forEach((f, i) => {
-    const b = document.createElement('button');
-    b.className = 'fontpick' + (i === 0 ? ' on' : '');
-    b.style.fontFamily = f; b.textContent = 'Abc';
-    b.onclick = () => { fi = i; fw.querySelectorAll('.fontpick').forEach((x, j) => x.classList.toggle('on', j === i)); renderTyped(); };
-    fw.appendChild(b);
-  });
-  function renderTyped(){
-    typed = S.typedSignature(m.querySelector('#tv').value, FONTS[fi]);
-    m.querySelector('#tprev').innerHTML = typed ? '<img src="' + typed + '" alt="">' :
-      '<span class="note">Type your name above</span>';
-  }
-  m.querySelector('#tv').addEventListener('input', renderTyped);
-
-  const uf = m.querySelector('#uf'), ub = m.querySelector('#ub');
-  async function doUpload(){
-    if (!uf.files || !uf.files[0]) return;
-    uploaded = await S.cleanUpload(uf.files[0], ub.checked);
-    m.querySelector('#uprev').innerHTML = '<img src="' + uploaded + '" alt="">';
-  }
-  uf.onchange = doUpload; ub.onchange = doUpload;
-
-  m.querySelector('#cancel').onclick = () => m.remove();
-  m.querySelector('#apply').onclick = () => {
-    let out = null;
-    if (tab === 'draw') out = pad.toDataURL();
-    else if (tab === 'type') out = typed;
-    else out = uploaded;
-    if (!out){ S.toast('Nothing to apply yet'); return; }
-    const rem = m.querySelector('#rem');
-    m.remove();
-    cb(out, rem ? rem.checked : false);
-  };
-  setTimeout(() => pad.resize(), 30);
-}
-
+/* Modals, the signature editor and the full-screen pad all live in the shared
+   engine now, so the console and the signer cannot drift apart. */
+const modal      = S.modal;
+const openPrompt = S.openPrompt;
 /* ---------------- finish ---------------- */
 function confirmFinish(){
   const m = modal(
@@ -2014,7 +2314,7 @@ function docCard(entry, r){
       '<span class="chev">▶</span>' +
       '<span class="tt"><b>' + S.esc(entry.title) + '</b><span>' + S.esc(when) +
         ' · ' + S.esc(entry.to || '') + '</span></span>' +
-      '<span class="prog"><span class="bar"><i style="width:' + pct + '%"></i></span>' +
+      '<span class="dprog"><span class="bar"><i style="width:' + pct + '%"></i></span>' +
         '<span class="pc">' + p.done + ' of ' + p.total + '</span></span>' +
       pill +
     '</button>' +
@@ -3077,11 +3377,23 @@ function selfFill(f){
   if (f.type === 'check'){ f.value = !f.value; drawChrome(); return; }
   if (f.type === 'signature' || f.type === 'initials'){
     const saved = S.store.get('sig', null);
-    if (saved && f.type === 'signature' && !f.value){ f.value = saved; drawChrome(); return; }
-    openSignature(f.type, (url, remember) => {
-      f.value = url;
-      if (remember && f.type === 'signature') S.store.set('sig', url);
-      drawChrome();
+    // Straight in the first time, but clicking a filled field must reopen the
+    // chooser — otherwise a remembered signature can never be changed.
+    if (saved && f.type === 'signature' && !f.value){
+      f.value = saved; drawChrome();
+      S.toast('Saved signature applied — click it to use a different one', 4500);
+      return;
+    }
+    S.openSignature({
+      kind: f.type,
+      seedName: A.doc.sender.name || '',
+      saved: f.type === 'signature' ? (f.value || saved) : null,
+      onForget: () => S.store.del('sig'),
+      onApply: (url, remember) => {
+        f.value = url;
+        if (remember && f.type === 'signature') S.store.set('sig', url);
+        drawChrome();
+      }
     });
     return;
   }
@@ -3091,112 +3403,10 @@ function selfFill(f){
   openPrompt(f.label || S.TYPES[f.type].label, seed, v => { f.value = v; drawChrome(); });
 }
 
-/* ---------------- shared modals (console copy) ---------------- */
-function modal(html, wide){
-  const scrim = document.createElement('div');
-  scrim.className = 'scrim';
-  scrim.innerHTML = '<div class="modal' + (wide ? ' wide' : '') + '">' + html + '</div>';
-  document.body.appendChild(scrim);
-  scrim.addEventListener('mousedown', e => { if (e.target === scrim) scrim.remove(); });
-  const onEsc = e => { if (e.key === 'Escape'){ scrim.remove(); document.removeEventListener('keydown', onEsc); } };
-  document.addEventListener('keydown', onEsc);
-  const x = scrim.querySelector('.x');
-  if (x) x.onclick = () => scrim.remove();
-  return scrim;
-}
-
-function openPrompt(label, seed, cb){
-  const m = modal(
-    '<div class="mhead"><div><h2>' + S.esc(label) + '</h2></div><button class="x">×</button></div>' +
-    '<div class="mbody"><input class="inp" id="pv" value="' + S.esc(seed) + '"></div>' +
-    '<div class="mfoot"><div class="spacer"></div><button class="btn" id="pc">Cancel</button>' +
-    '<button class="btn primary" id="po">Apply</button></div>');
-  const inp = m.querySelector('#pv');
-  inp.focus(); inp.select();
-  const ok = () => { const v = inp.value.trim(); m.remove(); if (v) cb(v); };
-  m.querySelector('#po').onclick = ok;
-  m.querySelector('#pc').onclick = () => m.remove();
-  inp.addEventListener('keydown', e => { if (e.key === 'Enter') ok(); });
-}
-
-function openSignature(kind, cb){
-  const isInit = kind === 'initials';
-  const seed = isInit
-    ? (A.doc.sender.name || '').split(/\s+/).map(w => w[0] || '').join('').slice(0,4).toUpperCase()
-    : (A.doc.sender.name || '');
-  const m = modal(
-    '<div class="mhead"><div><h2>' + (isInit ? 'Your initials' : 'Your signature') + '</h2>' +
-      '<p>Draw it, type it, or upload a photo. It is remembered only on this device.</p></div>' +
-      '<button class="x">×</button></div>' +
-    '<div class="mbody">' +
-      '<div class="tabs"><button class="tab on" data-t="draw">Draw</button>' +
-        '<button class="tab" data-t="type">Type</button>' +
-        '<button class="tab" data-t="upload">Upload</button></div>' +
-      '<div data-p="draw"><div class="padwrap"><canvas class="pad" id="pad"></canvas>' +
-        '<div class="base"></div><div class="xmark">✕</div></div>' +
-        '<div style="display:flex;margin-top:9px"><button class="btn ghost" id="clr">Clear</button></div></div>' +
-      '<div data-p="type" class="hidden">' +
-        '<input class="inp" id="tv" placeholder="Type your name" value="' + S.esc(seed) + '">' +
-        '<div class="fonts" id="fonts"></div><div class="preview" id="tprev"></div></div>' +
-      '<div data-p="upload" class="hidden">' +
-        '<input type="file" accept="image/*" class="inp" id="uf">' +
-        '<label class="chk" style="margin-top:11px"><input type="checkbox" id="ub" checked>' +
-          'Remove the paper background</label>' +
-        '<div class="preview" id="uprev"><span class="note">Photograph your signature on white paper</span></div></div>' +
-    '</div>' +
-    '<div class="mfoot">' +
-      (isInit ? '' : '<label class="chk"><input type="checkbox" id="rem" checked>Remember on this device</label>') +
-      '<div class="spacer"></div><button class="btn" id="cancel">Cancel</button>' +
-      '<button class="btn primary" id="apply">Apply</button></div>', true);
-
-  const pad = S.makePad(m.querySelector('#pad'));
-  let tab = 'draw', typed = null, uploaded = null;
-  m.querySelectorAll('.tab').forEach(b => b.onclick = () => {
-    tab = b.dataset.t;
-    m.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === b));
-    m.querySelectorAll('[data-p]').forEach(p => p.classList.toggle('hidden', p.dataset.p !== tab));
-    if (tab === 'draw') pad.resize();
-    if (tab === 'type') renderTyped();
-  });
-  m.querySelector('#clr').onclick = () => pad.clear();
-
-  const FONTS = ['"Dancing Script",cursive', '"Great Vibes",cursive', '"Caveat",cursive',
-                 '"Brush Script MT","Segoe Script",cursive'];
-  let fi = 0;
-  const fw = m.querySelector('#fonts');
-  FONTS.forEach((f, i) => {
-    const b = document.createElement('button');
-    b.className = 'fontpick' + (i === 0 ? ' on' : '');
-    b.style.fontFamily = f; b.textContent = 'Abc';
-    b.onclick = () => { fi = i; fw.querySelectorAll('.fontpick').forEach((x, j) => x.classList.toggle('on', j === i)); renderTyped(); };
-    fw.appendChild(b);
-  });
-  function renderTyped(){
-    typed = S.typedSignature(m.querySelector('#tv').value, FONTS[fi]);
-    m.querySelector('#tprev').innerHTML = typed ? '<img src="' + typed + '" alt="">' :
-      '<span class="note">Type your name above</span>';
-  }
-  m.querySelector('#tv').addEventListener('input', renderTyped);
-
-  const uf = m.querySelector('#uf'), ub = m.querySelector('#ub');
-  async function doUpload(){
-    if (!uf.files || !uf.files[0]) return;
-    uploaded = await S.cleanUpload(uf.files[0], ub.checked);
-    m.querySelector('#uprev').innerHTML = '<img src="' + uploaded + '" alt="">';
-  }
-  uf.onchange = doUpload; ub.onchange = doUpload;
-
-  m.querySelector('#cancel').onclick = () => m.remove();
-  m.querySelector('#apply').onclick = () => {
-    let out = tab === 'draw' ? pad.toDataURL() : tab === 'type' ? typed : uploaded;
-    if (!out){ S.toast('Nothing to apply yet'); return; }
-    const rem = m.querySelector('#rem');
-    m.remove();
-    cb(out, rem ? rem.checked : false);
-  };
-  setTimeout(() => pad.resize(), 30);
-}
-
+/* Modals, the signature editor and the full-screen pad all live in the shared
+   engine now, so the console and the signer cannot drift apart. */
+const modal      = S.modal;
+const openPrompt = S.openPrompt;
 /* ---------------- keyboard ---------------- */
 function bindKeys(){
   document.addEventListener('keydown', e => {

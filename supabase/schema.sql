@@ -298,8 +298,13 @@ $$;
 
 -- --------------------------------------------------------------- grants ----
 
-revoke execute on function client_ip()          from anon, authenticated;
-revoke execute on function check_key(text)      from anon, authenticated;
+-- PUBLIC matters here. Postgres grants EXECUTE on a new function to PUBLIC by
+-- default and anon inherits it, so revoking from anon by name alone leaves
+-- both helpers callable with the published anon key — and check_key is a
+-- passphrase oracle. The sg_* functions are SECURITY DEFINER and run as the
+-- owner, who keeps EXECUTE, so their internal calls still work.
+revoke execute on function client_ip()          from public, anon, authenticated;
+revoke execute on function check_key(text)      from public, anon, authenticated;
 
 grant execute on function sg_create(text,text,text,text,text,text,text,int,jsonb,text) to anon;
 grant execute on function sg_open(text,text)                                           to anon;
